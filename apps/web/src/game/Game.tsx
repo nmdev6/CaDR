@@ -154,11 +154,11 @@ export function Game() {
             mansion.visible = true;
             interior.group.visible = false;
             player.position.copy(DOOR_OUT);
-            player.position.y = 0;
+            player.position.y = STAIR.top;
           }
         } else if (
-          player.position.x > -50 && player.position.x < -30 &&
-          player.position.z > -47.5 && player.position.z < -28
+          player.position.x > -54 && player.position.x < -26 &&
+          player.position.z > -48 && player.position.z < -27
         ) {
           state.inside = true;
           mansion.visible = false;
@@ -323,8 +323,12 @@ export function Game() {
           resolveCollision(player.position, 0.6, colliders);
           walkPhase += dt * (sprint > 6 ? 14 : 9);
         }
-        if (player.position.x > STAIR.minX && player.position.x < STAIR.maxX && player.position.z > STAIR.minZ && player.position.z < STAIR.maxZ) {
-          player.position.y = Math.min(STAIR.top, Math.max(0, ((STAIR.maxZ - player.position.z) / (STAIR.maxZ - STAIR.minZ)) * STAIR.top));
+        const px = player.position.x;
+        const pz = player.position.z;
+        if (px > -53 && px < -27 && pz > -47.2 && pz < -38.3) {
+          player.position.y = STAIR.top; // on the entrance platform
+        } else if (px > STAIR.minX && px < STAIR.maxX && pz > STAIR.minZ && pz < STAIR.maxZ) {
+          player.position.y = Math.min(STAIR.top, Math.max(0, ((STAIR.maxZ - pz) / (STAIR.maxZ - STAIR.minZ)) * STAIR.top));
         } else {
           player.position.y = 0;
         }
