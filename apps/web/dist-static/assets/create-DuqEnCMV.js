@@ -1,0 +1,1 @@
+import{k as e,n,t}from"./CreatePage-CD_7PjQ3.js";var r=e(),i=n();r.createRoot(document.getElementById(`root`)).render(i.jsx(t,{}));

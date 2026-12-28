@@ -3,6 +3,8 @@ import * as THREE from "three";
 import { buildWorld, colliders, WORLD_SIZE } from "./world";
 import { buildCar, buildHumanoid, randomNPC, type CharacterParts, type NPCConfig } from "./actors";
 import { loadCharacter } from "./types";
+import { loadSettings, saveSettings, type Settings } from "./settings";
+import { CreatePage } from "./CreatePage";
 
 interface Walker {
   parts: CharacterParts;
@@ -27,12 +29,35 @@ const LECTURES = [
   { start: 15 * 60, end: 16 * 60, name: "Economie" },
 ];
 
+
+function SettingsRow({ label, min, max, step, value, onChange }: { label: string; min: number; max: number; step: number; value: number; onChange: (v: number) => void }) {
+  return (
+    <label className="mb-3 block text-sm">
+      <span className="mb-1 flex justify-between"><span>{label}</span><span className="font-mono text-amber-300">{value}</span></span>
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-amber-400" />
+    </label>
+  );
+}
+
 export function Game() {
   const mountRef = useRef<HTMLDivElement>(null);
   const [dialogue, setDialogue] = useState<string | null>(null);
   const [inCar, setInCar] = useState(false);
   const [hud, setHud] = useState({ time: "08:00", lecture: "" });
   const [showTable, setShowTable] = useState(false);
+  const [gameState, setGameState] = useState<"playing" | "paused" | "settings" | "controls" | "character" | "mainmenu">("playing");
+  const [settings, setSettings] = useState<Settings>(() => loadSettings());
+  const gameStateRef = useRef(gameState);
+  const settingsRef = useRef(settings);
+  gameStateRef.current = gameState;
+  settingsRef.current = settings;
+  const update = (patch: Partial<Settings>) => {
+    setSettings((prev) => {
+      const next = { ...prev, ...patch };
+      saveSettings(next);
+      return next;
+    });
+  };
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -49,7 +74,13 @@ export function Game() {
 
     const scene = new THREE.Scene();
     const { mansion, interior } = buildWorld(scene);
-    const camera = new THREE.PerspectiveCamera(60, mount.clientWidth / mount.clientHeight, 0.1, 600);
+    const camera = new THREE.PerspectiveCamera(settingsRef.current.fov, mount.clientWidth / mount.clientHeight, 0.1, 600);
+    const applyQuality = (q: Settings["quality"]) => {
+      renderer.setPixelRatio(q === "low" ? 1 : q === "medium" ? 1.25 : Math.min(window.devicePixelRatio, 1.75));
+      renderer.shadowMap.enabled = q !== "low";
+    };
+    applyQuality(settingsRef.current.quality);
+    renderer.toneMappingExposure = settingsRef.current.brightness;
 
     const playerParts = buildHumanoid(cfg);
     const player = playerParts.group;
@@ -82,9 +113,16 @@ export function Game() {
     const DOOR_IN = new THREE.Vector3(-40, 0, -47.5);
     const STAIR = { minX: -47, maxX: -33, minZ: -38, maxZ: -31.4, top: 3.25 };
 
-    const cam = { yaw: Math.PI, pitch: 0.35, dist: 7 };
+    const cam = { yaw: Math.PI, pitch: 0.35, dist: settingsRef.current.camDist };
     let dragging = false;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === "Escape") {
+        if (gameStateRef.current === "playing") setGameState("paused");
+        else if (gameStateRef.current === "paused") setGameState("playing");
+        else setGameState("paused");
+        return;
+      }
+      if (gameStateRef.current !== "playing") return;
       keys.add(e.code);
       if (e.code === "KeyT") setShowTable((v) => !v);
       if (e.code === "KeyE") {
@@ -118,7 +156,10 @@ export function Game() {
             player.position.copy(DOOR_OUT);
             player.position.y = 0;
           }
-        } else if (player.position.distanceTo(DOOR_OUT) < 3) {
+        } else if (
+          player.position.x > -50 && player.position.x < -30 &&
+          player.position.z > -47.5 && player.position.z < -37
+        ) {
           state.inside = true;
           mansion.visible = false;
           interior.group.visible = true;
@@ -140,8 +181,10 @@ export function Game() {
     const onPointerMove = (e: PointerEvent) => {
       const active = document.pointerLockElement === el || dragging;
       if (!active) return;
-      cam.yaw -= e.movementX * 0.0045;
-      cam.pitch = Math.max(-0.2, Math.min(1.25, cam.pitch + e.movementY * 0.0035));
+      const st = settingsRef.current;
+      cam.yaw -= e.movementX * 0.0045 * st.sens;
+      const dy = st.invertY ? -e.movementY : e.movementY;
+      cam.pitch = Math.max(-0.2, Math.min(1.25, cam.pitch + dy * 0.0035 * st.sens));
     };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
@@ -149,6 +192,10 @@ export function Game() {
     el.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("pointerup", onPointerUp);
     el.addEventListener("pointermove", onPointerMove);
+    const onLockChange = () => {
+      if (document.pointerLockElement !== el && gameStateRef.current === "playing") setGameState("paused");
+    };
+    document.addEventListener("pointerlockchange", onLockChange);
 
     const clock = new THREE.Clock();
     const clampWorld = (v: THREE.Vector3) => {
@@ -195,10 +242,16 @@ export function Game() {
     let raf = 0;
     let walkPhase = 0;
     const startMin = 8 * 60;
+    let gameTime = 0;
     const tick = () => {
       raf = requestAnimationFrame(tick);
+      if (gameStateRef.current !== "playing") {
+        renderer.render(scene, camera);
+        return;
+      }
       const dt = Math.min(clock.getDelta(), 0.05);
-      const t = clock.elapsedTime;
+      gameTime += dt;
+      const t = gameTime;
       const gameMin = startMin + Math.floor(t * 1); // 1 real sec = 1 game min
       const hh = Math.floor(gameMin / 60) % 24;
       const mm = gameMin % 60;
@@ -338,6 +391,12 @@ export function Game() {
         w.parts.armR.rotation.x = sw * 0.6;
       }
 
+      camera.fov = settingsRef.current.fov;
+      camera.updateProjectionMatrix();
+      renderer.toneMappingExposure = settingsRef.current.brightness;
+      const q = settingsRef.current.quality;
+      renderer.setPixelRatio(q === "low" ? 1 : q === "medium" ? 1.25 : Math.min(window.devicePixelRatio, 1.75));
+      renderer.shadowMap.enabled = q !== "low";
       renderer.render(scene, camera);
     };
     tick();
@@ -358,6 +417,7 @@ export function Game() {
       window.removeEventListener("pointerup", onPointerUp);
       el.removeEventListener("pointerdown", onPointerDown);
       el.removeEventListener("pointermove", onPointerMove);
+      document.removeEventListener("pointerlockchange", onLockChange);
       renderer.dispose();
       mount.removeChild(renderer.domElement);
     };
@@ -395,6 +455,74 @@ export function Game() {
       >
         Character bewerken
       </a>
+
+      {gameState !== "playing" && (
+        <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/70 backdrop-blur-sm">
+          {gameState === "paused" && (
+            <div className="w-80 rounded-2xl border border-white/10 bg-slate-900/95 p-6 text-white shadow-2xl">
+              <h1 className="mb-1 text-center text-2xl font-bold tracking-wide">CAMPUS RIDE</h1>
+              <p className="mb-5 text-center text-xs uppercase tracking-widest text-amber-300">Belrose University — Gepauzeerd</p>
+              {(["playing|▶ Verder spelen", "settings|⚙ Instellingen", "controls|🎮 Besturing", "character|🧍 Character", "mainmenu|🏠 Hoofdmenu"] as const).map((item) => {
+                const [st, label] = item.split("|") as [typeof gameState, string];
+                return (
+                  <button key={st} onClick={() => setGameState(st)}
+                    className="mb-2 w-full rounded-lg bg-white/10 px-4 py-2.5 text-left font-medium transition hover:bg-amber-400 hover:text-black">
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {gameState === "settings" && (
+            <div className="w-96 rounded-2xl border border-white/10 bg-slate-900/95 p-6 text-white shadow-2xl">
+              <h2 className="mb-4 text-xl font-bold">Instellingen</h2>
+              <SettingsRow label="Muisgevoeligheid" min={0.3} max={3} step={0.1} value={settings.sens} onChange={(v) => update({ sens: v })} />
+              <label className="mb-3 flex items-center justify-between text-sm"><span>Y-omgekeerd</span>
+                <input type="checkbox" checked={settings.invertY} onChange={(e) => update({ invertY: e.target.checked })} /></label>
+              <SettingsRow label="Camera-afstand" min={0} max={16} step={0.5} value={settings.camDist} onChange={(v) => update({ camDist: v })} />
+              <SettingsRow label="Field of view" min={50} max={100} step={1} value={settings.fov} onChange={(v) => update({ fov: v })} />
+              <SettingsRow label="Helderheid" min={0.6} max={1.4} step={0.05} value={settings.brightness} onChange={(v) => update({ brightness: v })} />
+              <label className="mb-3 flex items-center justify-between text-sm"><span>Kwaliteit</span>
+                <select value={settings.quality} onChange={(e) => update({ quality: e.target.value as Settings["quality"] })} className="rounded bg-white/10 px-2 py-1">
+                  <option value="low">Laag</option><option value="medium">Medium</option><option value="high">Hoog</option>
+                </select></label>
+              <SettingsRow label="Master volume" min={0} max={1} step={0.05} value={settings.volMaster} onChange={(v) => update({ volMaster: v })} />
+              <SettingsRow label="Muziek" min={0} max={1} step={0.05} value={settings.volMusic} onChange={(v) => update({ volMusic: v })} />
+              <SettingsRow label="Geluidseffecten" min={0} max={1} step={0.05} value={settings.volSfx} onChange={(v) => update({ volSfx: v })} />
+              <button onClick={() => setGameState("paused")} className="mt-2 w-full rounded-lg bg-white/10 px-4 py-2 font-medium hover:bg-amber-400 hover:text-black">← Terug</button>
+            </div>
+          )}
+          {gameState === "controls" && (
+            <div className="w-96 rounded-2xl border border-white/10 bg-slate-900/95 p-6 text-white shadow-2xl">
+              <h2 className="mb-4 text-xl font-bold">Besturing</h2>
+              {[["W A S D", "Bewegen"], ["SHIFT", "Sprint"], ["SPACE", "Handrem"], ["E", "Interactie / auto / deur / zitten"], ["T", "Universitair rooster"], ["ESC", "Pauzemenu"], ["Muis", "Camera draaien"], ["Scroll", "Camera zoom (1e ↔ 3e persoon)"], ["Klik", "Muis vastpakken (pointer lock)"]]
+                .map(([k, d]) => (
+                  <div key={k} className="mb-2 flex justify-between rounded bg-white/5 px-3 py-1.5 text-sm">
+                    <span className="font-mono font-semibold text-amber-300">{k}</span><span>{d}</span>
+                  </div>
+                ))}
+              <button onClick={() => setGameState("paused")} className="mt-2 w-full rounded-lg bg-white/10 px-4 py-2 font-medium hover:bg-amber-400 hover:text-black">← Terug</button>
+            </div>
+          )}
+          {gameState === "character" && (
+            <div className="max-h-full overflow-auto rounded-2xl border border-white/10 bg-slate-900/95 p-6 shadow-2xl">
+              <CreatePage />
+              <button onClick={() => setGameState("paused")} className="mt-2 w-full rounded-lg bg-white/10 px-4 py-2 font-medium text-white hover:bg-amber-400 hover:text-black">← Terug</button>
+            </div>
+          )}
+          {gameState === "mainmenu" && (
+            <div className="w-96 rounded-2xl border border-white/10 bg-slate-900/95 p-8 text-center text-white shadow-2xl">
+              <h1 className="mb-1 text-3xl font-bold">CAMPUS RIDE</h1>
+              <p className="mb-6 text-xs uppercase tracking-widest text-amber-300">Belrose University</p>
+              <p className="mb-4 text-sm text-white/70">Weet je zeker dat je naar het hoofdmenu wilt? Niet-opgeslagen voortgang gaat verloren.</p>
+              <button onClick={() => setGameState("playing")} className="mb-2 w-full rounded-lg bg-amber-400 px-4 py-2.5 font-semibold text-black hover:bg-amber-300">▶ Verder spelen</button>
+              <button onClick={() => setGameState("settings")} className="mb-2 w-full rounded-lg bg-white/10 px-4 py-2.5 font-medium hover:bg-white/20">⚙ Instellingen</button>
+              <button onClick={() => setGameState("controls")} className="mb-2 w-full rounded-lg bg-white/10 px-4 py-2.5 font-medium hover:bg-white/20">🎮 Besturing</button>
+              <button onClick={() => setGameState("paused")} className="w-full rounded-lg bg-white/5 px-4 py-2 text-sm text-white/60 hover:bg-white/10">Annuleren</button>
+            </div>
+          )}
+        </div>
+      )}
       {dialogue && (
         <div className="absolute bottom-6 left-1/2 w-full max-w-md -translate-x-1/2 rounded-lg bg-white/95 p-4 text-black shadow-lg">
           <div className="mb-1 text-xs font-semibold uppercase text-gray-500">Jarne (student)</div>
