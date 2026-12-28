@@ -87,7 +87,7 @@ export function buildWorld(scene: THREE.Scene): { mansion: THREE.Group; interior
     new THREE.MeshStandardMaterial({ map: textures.asphalt(), roughness: 0.9 }),
   );
   drive.rotation.x = -Math.PI / 2;
-  drive.position.set(MANSION.x, 0.018, MANSION.z + MANSION.d / 2 + 13);
+  drive.position.set(MANSION.x, 0.018, MANSION.z + MANSION.d / 2 + 21);
   drive.receiveShadow = true;
   scene.add(drive);
 
@@ -95,12 +95,12 @@ export function buildWorld(scene: THREE.Scene): { mansion: THREE.Group; interior
   for (let i = 0; i <= 10; i++) {
     const line = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 7), lineMat);
     line.rotation.x = -Math.PI / 2;
-    line.position.set(MANSION.x - 27 + i * 6, 0.03, MANSION.z + MANSION.d / 2 + 16.5);
+    line.position.set(MANSION.x - 27 + i * 6, 0.03, MANSION.z + MANSION.d / 2 + 24.5);
     scene.add(line);
   }
   const lane = new THREE.Mesh(new THREE.PlaneGeometry(58, 0.25), lineMat);
   lane.rotation.x = -Math.PI / 2;
-  lane.position.set(MANSION.x, 0.03, MANSION.z + MANSION.d / 2 + 10);
+  lane.position.set(MANSION.x, 0.03, MANSION.z + MANSION.d / 2 + 18);
   scene.add(lane);
 
   const pTex = (() => {
@@ -122,10 +122,10 @@ export function buildWorld(scene: THREE.Scene): { mansion: THREE.Group; interior
     new THREE.BoxGeometry(2.4, 2.4, 0.15),
     new THREE.MeshStandardMaterial({ map: pTex, roughness: 0.7 }),
   );
-  pSign.position.set(MANSION.x - 30, 2.6, MANSION.z + MANSION.d / 2 + 8);
+  pSign.position.set(MANSION.x - 30, 2.6, MANSION.z + MANSION.d / 2 + 17);
   pSign.castShadow = true;
   scene.add(pSign);
-  col(MANSION.x - 30, MANSION.z + MANSION.d / 2 + 8, 0.4, 0.4);
+  col(MANSION.x - 30, MANSION.z + MANSION.d / 2 + 17, 0.4, 0.4);
 
   buildParkingCars(scene);
   buildExtraBuildings(scene, textures);
@@ -149,10 +149,10 @@ export function buildWorld(scene: THREE.Scene): { mansion: THREE.Group; interior
     new THREE.BoxGeometry(16, 2.5, 0.6),
     new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.8 }),
   );
-  sign.position.set(MANSION.x, 1.25, MANSION.z + MANSION.d / 2 + 9);
+  sign.position.set(MANSION.x, 1.25, MANSION.z + MANSION.d / 2 + 19);
   sign.castShadow = true;
   scene.add(sign);
-  col(MANSION.x, MANSION.z + MANSION.d / 2 + 9, 16, 0.8);
+  col(MANSION.x, MANSION.z + MANSION.d / 2 + 19, 16, 0.8);
 
   const topMat = new THREE.MeshStandardMaterial({ color: 0x2f7a35, roughness: 1 });
   for (const tx of [MANSION.x - 16, MANSION.x + 8]) {
@@ -350,13 +350,15 @@ function buildMansion(scene: THREE.Scene): THREE.Group {
   const stepRun = 1.15;
   const stepH = 2.5 / stepCount;
   for (let sIdx = 0; sIdx < stepCount; sIdx++) {
-    addBox(16, stepH * (sIdx + 1), 1.15, 0, (stepH * (sIdx + 1)) / 2, stairTop + (sIdx + 0.5) * stepRun, stone);
+    const sh = 2.5 - sIdx * stepH;
+    addBox(16, sh, 1.15, 0, sh / 2, stairTop + (sIdx + 0.5) * stepRun, stone);
   }
   // symmetrical railings
   for (const side of [-1, 1]) {
     for (let sIdx = 0; sIdx < stepCount; sIdx++) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.35, stepH * (sIdx + 1) + 0.9, 0.35), stone);
-      post.position.set(side * 8.3, (stepH * (sIdx + 1) + 0.9) / 2 + stepH * (sIdx + 1) / 2, stairTop + (sIdx + 0.5) * stepRun);
+      const ph = 2.5 - sIdx * stepH + 0.9;
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.35, ph, 0.35), stone);
+      post.position.set(side * 8.3, (2.5 - sIdx * stepH) / 2 + 0.45, stairTop + (sIdx + 0.5) * stepRun);
       post.castShadow = true;
       g.add(post);
     }
@@ -536,7 +538,7 @@ function buildGardens(scene: THREE.Scene): void {
 function buildParkingCars(scene: THREE.Scene): void {
   const colors = ["#3b82f6", "#f5f5f4", "#22c55e", "#eab308", "#111827"];
   const spots: [number, number, number][] = [
-    [-58, -34, 0], [-46, -34, 0], [-34, -34, 0], [-22, -34, 0], [-10, -34, 0],
+    [-58, -25, 0], [-46, -25, 0], [-34, -25, 0], [-22, -25, 0], [-10, -25, 0],
   ];
   for (let i = 0; i < spots.length; i++) {
     const [x, z, ry] = spots[i];
