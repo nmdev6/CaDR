@@ -45,7 +45,7 @@ export function Game() {
     scene.add(player);
 
     const car = buildCar(cfg.car);
-    car.position.set(20, 0, -6);
+    car.position.set(-46, 0, -34);
     car.rotation.y = Math.PI / 2;
     scene.add(car);
 
