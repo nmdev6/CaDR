@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { textures } from "./textures";
+import { buildInterior as buildInteriorRooms } from "./interior";
 
 export const WORLD_SIZE = 260;
 
@@ -18,8 +19,8 @@ export const col = (cx: number, cz: number, w: number, d: number) => {
 
 export function buildWorld(scene: THREE.Scene): { mansion: THREE.Group; interior: THREE.Group } {
   const mansion = buildMansion(scene);
-  const interior = buildInterior(scene);
-  interior.visible = false;
+  const interior = buildInteriorRooms(scene, { x: MANSION.x, z: MANSION.z });
+  interior.group.visible = false;
   scene.background = new THREE.Color(0x9ec8e8);
   scene.fog = new THREE.Fog(0xaecbe0, 100, 300);
 
@@ -290,7 +291,7 @@ function buildMansion(scene: THREE.Scene): THREE.Group {
     addBox(2, 2.6, 2, cx, h + roofH + 0.6, -d / 4, stone);
   }
 
-  const porticoX = -w / 4;
+  const porticoX = 0;
   const porticoZ = d / 2 + 4;
   for (let i = 0; i < 5; i++) {
     const col = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.8, 9, 14), stone);
@@ -605,39 +606,3 @@ function buildExtraBuildings(scene: THREE.Scene, tex: typeof textures): void {
   simpleBuilding(scene, tex, 70, -35, 14, 7, 10, brick, "garage");
 }
 
-function buildInterior(scene: THREE.Scene): THREE.Group {
-  const g = new THREE.Group();
-  const { x, z } = MANSION;
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(18, 14),
-    new THREE.MeshStandardMaterial({ map: textures.sidewalk(), roughness: 0.4 }),
-  );
-  floor.rotation.x = -Math.PI / 2;
-  g.add(floor);
-  const wallMat = new THREE.MeshStandardMaterial({ map: textures.limestone(), roughness: 0.9 });
-  const mkWall = (w: number, h: number, px: number, pz: number, ry: number) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.4), wallMat);
-    m.position.set(px, h / 2, pz);
-    m.rotation.y = ry;
-    g.add(m);
-  };
-  mkWall(18, 5, 0, -7, 0);
-  mkWall(14, 5, -9, 0, Math.PI / 2);
-  mkWall(14, 5, 9, 0, Math.PI / 2);
-  mkWall(6, 5, -6, 7, 0);
-  mkWall(6, 5, 6, 7, 0);
-  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(18, 14), new THREE.MeshStandardMaterial({ color: 0xf0ead8 }));
-  ceil.rotation.x = Math.PI / 2;
-  ceil.position.y = 5;
-  g.add(ceil);
-  const desk = new THREE.Mesh(new THREE.BoxGeometry(4, 1.1, 1.2), new THREE.MeshStandardMaterial({ color: 0x6b4a2a }));
-  desk.position.set(0, 0.55, -5);
-  g.add(desk);
-  g.add(new THREE.HemisphereLight(0xffffff, 0x888877, 1.4));
-  const lamp = new THREE.PointLight(0xfff2dd, 30, 20);
-  lamp.position.set(0, 4.4, 0);
-  g.add(lamp);
-  g.position.set(x, 0, z);
-  scene.add(g);
-  return g;
-}

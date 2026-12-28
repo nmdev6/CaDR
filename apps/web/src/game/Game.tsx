@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { buildWorld, colliders, WORLD_SIZE } from "./world";
-import { buildCar, buildHumanoid, randomNPC, type CharacterParts } from "./actors";
+import { buildCar, buildHumanoid, randomNPC, type CharacterParts, type NPCConfig } from "./actors";
 import { loadCharacter } from "./types";
 
 interface Walker {
@@ -9,6 +9,8 @@ interface Walker {
   target: THREE.Vector3;
   speed: number;
   idle: number;
+  home: THREE.Vector3;
+  isProfessor?: boolean;
 }
 
 const NPC_SPOTS: [number, number][] = [
@@ -16,12 +18,21 @@ const NPC_SPOTS: [number, number][] = [
   [28, -40], [38, -36], [-50, 28], [38, 48], [20, -6], [-10, 20],
   [50, 40], [-90, -60], [70, -10], [20, 70], [-30, 80], [60, 70],
   [-70, 50], [0, -70], [10, -80], [-20, -90], [40, 10], [-50, 10],
+  [-60, 90], [80, 30], [90, -20], [-100, 10], [15, 90], [-45, 55],
+];
+
+const LECTURES = [
+  { start: 10 * 60, end: 11 * 60, name: "Programmeren" },
+  { start: 13 * 60 + 30, end: 14 * 60 + 30, name: "Wiskunde" },
+  { start: 15 * 60, end: 16 * 60, name: "Economie" },
 ];
 
 export function Game() {
   const mountRef = useRef<HTMLDivElement>(null);
   const [dialogue, setDialogue] = useState<string | null>(null);
   const [inCar, setInCar] = useState(false);
+  const [hud, setHud] = useState({ time: "08:00", lecture: "" });
+  const [showTable, setShowTable] = useState(false);
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -34,6 +45,7 @@ export function Game() {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     mount.appendChild(renderer.domElement);
+    const el = renderer.domElement;
 
     const scene = new THREE.Scene();
     const { mansion, interior } = buildWorld(scene);
@@ -53,25 +65,35 @@ export function Game() {
     jarne.group.position.set(-10, 0, -14);
     scene.add(jarne.group);
 
-    const walkers: Walker[] = NPC_SPOTS.map(([x, z]) => {
-      const parts = buildHumanoid(randomNPC());
+    const profCfg: NPCConfig = { skin: "#e8b88a", hair: "#9a9a9a", shirt: "#2f3542", pants: "#1f2937", height: 1.05, hairStyle: 1 };
+    const walkers: Walker[] = NPC_SPOTS.map(([x, z], i) => {
+      const isProf = i === 0 || i === 1;
+      const parts = buildHumanoid(isProf ? profCfg : randomNPC());
       parts.group.position.set(x, 0, z);
       scene.add(parts.group);
-      return { parts, target: new THREE.Vector3(x, 0, z), speed: 1.2 + Math.random() * 1.4, idle: Math.random() * 3 };
+      return { parts, target: new THREE.Vector3(x, 0, z), speed: isProf ? 1 : 1.2 + Math.random() * 1.4, idle: Math.random() * 3, home: new THREE.Vector3(x, 0, z), isProfessor: isProf };
     });
+    const professors = walkers.filter((w) => w.isProfessor);
+    const students = walkers.filter((w) => !w.isProfessor);
 
     const keys = new Set<string>();
-    const state = { inCar: false, speed: 0, inside: false };
-    const DOOR_OUT = new THREE.Vector3(-51.5, 0, -45.5);
+    const state = { inCar: false, speed: 0, inside: false, sitting: false };
+    const DOOR_OUT = new THREE.Vector3(-40, 0, -45.5);
     const DOOR_IN = new THREE.Vector3(-40, 0, -47.5);
+    const STAIR = { minX: -47, maxX: -33, minZ: -38, maxZ: -31.4, top: 3.25 };
 
-    // --- camera system: drag to rotate, wheel to zoom (FP -> far TP) ---
     const cam = { yaw: Math.PI, pitch: 0.35, dist: 7 };
     let dragging = false;
     const onKeyDown = (e: KeyboardEvent) => {
       keys.add(e.code);
+      if (e.code === "KeyT") setShowTable((v) => !v);
       if (e.code === "KeyE") {
-        if (state.inCar) {
+        if (state.sitting) {
+          state.sitting = false;
+          player.position.y = 0;
+          playerParts.legL.rotation.x = 0;
+          playerParts.legR.rotation.x = 0;
+        } else if (state.inCar) {
           state.inCar = false;
           player.visible = true;
           player.position.copy(car.position).add(new THREE.Vector3(2.5, 0, 0));
@@ -79,19 +101,27 @@ export function Game() {
         } else if (player.position.distanceTo(car.position) < 4) {
           state.inCar = true;
           player.visible = false;
+        } else if (state.inside && interior.chairs.some((c) => player.position.distanceTo(c.pos) < 1.6)) {
+          const ch = interior.chairs.find((c) => player.position.distanceTo(c.pos) < 1.6)!;
+          state.sitting = true;
+          player.position.set(ch.pos.x, 0.45, ch.pos.z);
+          player.rotation.y = ch.rotY;
+          playerParts.legL.rotation.x = -1.5;
+          playerParts.legR.rotation.x = -1.5;
         } else if (player.position.distanceTo(jarne.group.position) < 3) {
-          setDialogue("Welkom op de campus van Belrose! Pak de auto en rij een rondje — met E stap je in en uit!");
+          setDialogue("Welkom op de campus van Belrose! Pak de auto en rij een rondje — met E stap je in en uit. In het hoofdgebouw kun je met E naar binnen, en op een stoel zitten!");
         } else if (state.inside) {
           if (player.position.distanceTo(DOOR_IN) < 2.5) {
             state.inside = false;
             mansion.visible = true;
-            interior.visible = false;
+            interior.group.visible = false;
             player.position.copy(DOOR_OUT);
+            player.position.y = 0;
           }
         } else if (player.position.distanceTo(DOOR_OUT) < 3) {
           state.inside = true;
           mansion.visible = false;
-          interior.visible = true;
+          interior.group.visible = true;
           player.position.set(-40, 0, -50);
         }
       }
@@ -101,24 +131,23 @@ export function Game() {
       cam.dist = Math.max(0, Math.min(16, cam.dist + e.deltaY * 0.008));
     };
     const onPointerDown = (e: PointerEvent) => {
+      if (document.pointerLockElement !== el) el.requestPointerLock();
       dragging = true;
-      renderer.domElement.setPointerCapture(e.pointerId);
     };
-    const onPointerUp = (e: PointerEvent) => {
+    const onPointerUp = () => {
       dragging = false;
-      renderer.domElement.releasePointerCapture(e.pointerId);
     };
     const onPointerMove = (e: PointerEvent) => {
-      if (!dragging) return;
-      cam.yaw -= e.movementX * 0.005;
-      cam.pitch = Math.max(-0.15, Math.min(1.25, cam.pitch + e.movementY * 0.004));
+      const active = document.pointerLockElement === el || dragging;
+      if (!active) return;
+      cam.yaw -= e.movementX * 0.0045;
+      cam.pitch = Math.max(-0.2, Math.min(1.25, cam.pitch + e.movementY * 0.0035));
     };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("wheel", onWheel, { passive: false });
-    const el = renderer.domElement;
     el.addEventListener("pointerdown", onPointerDown);
-    el.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointerup", onPointerUp);
     el.addEventListener("pointermove", onPointerMove);
 
     const clock = new THREE.Clock();
@@ -127,8 +156,8 @@ export function Game() {
       v.x = Math.max(-lim, Math.min(lim, v.x));
       v.z = Math.max(-lim, Math.min(lim, v.z));
     };
-    const resolveCollision = (pos: THREE.Vector3, r: number) => {
-      for (const c of colliders) {
+    const resolveCollision = (pos: THREE.Vector3, r: number, list: typeof colliders) => {
+      for (const c of list) {
         const nx = Math.max(c.minX, Math.min(c.maxX, pos.x));
         const nz = Math.max(c.minZ, Math.min(c.maxZ, pos.z));
         const dx = pos.x - nx;
@@ -145,14 +174,14 @@ export function Game() {
         }
       }
     };
-    const camHitsCollider = (p: THREE.Vector3) =>
-      colliders.some((c) => p.x > c.minX - 0.3 && p.x < c.maxX + 0.3 && p.z > c.minZ - 0.3 && p.z < c.maxZ + 0.3 && p.y < 6);
-    const placeCamera = (target: THREE.Vector3, headY: number) => {
+    const camHitsCollider = (p: THREE.Vector3, list: typeof colliders) =>
+      list.some((c) => p.x > c.minX - 0.3 && p.x < c.maxX + 0.3 && p.z > c.minZ - 0.3 && p.z < c.maxZ + 0.3 && p.y < 6);
+    const placeCamera = (target: THREE.Vector3, headY: number, list: typeof colliders) => {
       const cp = Math.cos(cam.pitch);
       const dir = new THREE.Vector3(Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), Math.cos(cam.yaw) * cp);
       let d = cam.dist;
       const desired = new THREE.Vector3(target.x, target.y + headY, target.z).addScaledVector(dir, -d);
-      while (d > 0.4 && camHitsCollider(desired)) {
+      while (d > 0.4 && camHitsCollider(desired, list)) {
         d -= 0.4;
         desired.copy(new THREE.Vector3(target.x, target.y + headY, target.z)).addScaledVector(dir, -d);
       }
@@ -160,44 +189,54 @@ export function Game() {
       camera.lookAt(target.x, target.y + headY, target.z);
     };
     const newTarget = (w: Walker) => {
-      w.target.set(
-        (Math.random() - 0.5) * (WORLD_SIZE - 20),
-        0,
-        (Math.random() - 0.5) * (WORLD_SIZE - 20),
-      );
+      w.target.set((Math.random() - 0.5) * (WORLD_SIZE - 20), 0, (Math.random() - 0.5) * (WORLD_SIZE - 20));
     };
 
     let raf = 0;
     let walkPhase = 0;
+    const startMin = 8 * 60;
     const tick = () => {
       raf = requestAnimationFrame(tick);
       const dt = Math.min(clock.getDelta(), 0.05);
       const t = clock.elapsedTime;
+      const gameMin = startMin + Math.floor(t * 1); // 1 real sec = 1 game min
+      const hh = Math.floor(gameMin / 60) % 24;
+      const mm = gameMin % 60;
+      const activeLecture = LECTURES.find((l) => gameMin >= l.start && gameMin < l.end);
+      setHud({
+        time: `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`,
+        lecture: activeLecture ? `📚 Nu: ${activeLecture.name}` : "",
+      });
 
       if (state.inside) {
         const f = new THREE.Vector3(Math.sin(cam.yaw), 0, Math.cos(cam.yaw));
         const r = new THREE.Vector3(f.z, 0, -f.x);
         const move = new THREE.Vector3();
-        if (keys.has("KeyW") || keys.has("ArrowUp")) move.add(f);
-        if (keys.has("KeyS") || keys.has("ArrowDown")) move.sub(f);
-        if (keys.has("KeyA") || keys.has("ArrowLeft")) move.sub(r);
-        if (keys.has("KeyD") || keys.has("ArrowRight")) move.add(r);
+        if (!state.sitting) {
+          if (keys.has("KeyW") || keys.has("ArrowUp")) move.add(f);
+          if (keys.has("KeyS") || keys.has("ArrowDown")) move.sub(f);
+          if (keys.has("KeyA") || keys.has("ArrowLeft")) move.sub(r);
+          if (keys.has("KeyD") || keys.has("ArrowRight")) move.add(r);
+        }
         if (move.lengthSq() > 0) {
           move.normalize();
           player.position.x += move.x * 4 * dt;
           player.position.z += move.z * 4 * dt;
           player.rotation.y = Math.atan2(move.x, move.z);
-          player.position.x = Math.max(-48.5, Math.min(-31.5, player.position.x));
-          player.position.z = Math.max(-61.5, Math.min(-48.5, player.position.z));
+          player.position.x = Math.max(-49.5, Math.min(-8.5, player.position.x));
+          player.position.z = Math.max(-62.5, Math.min(-43.5, player.position.z));
+          resolveCollision(player.position, 0.5, interior.intColliders);
           walkPhase += dt * 9;
         }
-        placeCamera(player.position, 1.4);
+        placeCamera(player.position, state.sitting ? 1.1 : 1.4, interior.intColliders);
         player.visible = cam.dist > 0.4;
-        const sw = Math.sin(walkPhase) * 0.55;
-        playerParts.legL.rotation.x = sw;
-        playerParts.legR.rotation.x = -sw;
-        playerParts.armL.rotation.x = -sw * 0.7;
-        playerParts.armR.rotation.x = sw * 0.7;
+        if (!state.sitting) {
+          const sw = Math.sin(walkPhase) * 0.55;
+          playerParts.legL.rotation.x = sw;
+          playerParts.legR.rotation.x = -sw;
+          playerParts.armL.rotation.x = -sw * 0.7;
+          playerParts.armR.rotation.x = sw * 0.7;
+        }
       } else if (state.inCar) {
         const fwd = (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) - (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0);
         const steer = (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) - (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0);
@@ -208,10 +247,8 @@ export function Game() {
         car.position.x += Math.sin(car.rotation.y) * state.speed * dt;
         car.position.z += Math.cos(car.rotation.y) * state.speed * dt;
         clampWorld(car.position);
-        resolveCollision(car.position, 2.2);
-        const back = new THREE.Vector3(-Math.sin(car.rotation.y), 0, -Math.cos(car.rotation.y));
-        const target = new THREE.Vector3(car.position.x + back.x * 0, 0, car.position.z);
-        placeCamera(target, 1.2);
+        resolveCollision(car.position, 2.2, colliders);
+        placeCamera(car.position, 1.2, colliders);
         setInCar(true);
         walkPhase = 0;
       } else {
@@ -230,10 +267,15 @@ export function Game() {
           player.position.z += move.z * sprint * dt;
           player.rotation.y = Math.atan2(move.x, move.z);
           clampWorld(player.position);
-          resolveCollision(player.position, 0.6);
+          resolveCollision(player.position, 0.6, colliders);
           walkPhase += dt * (sprint > 6 ? 14 : 9);
         }
-        placeCamera(player.position, 1.5);
+        if (player.position.x > STAIR.minX && player.position.x < STAIR.maxX && player.position.z > STAIR.minZ && player.position.z < STAIR.maxZ) {
+          player.position.y = Math.min(STAIR.top, Math.max(0, ((player.position.z - STAIR.minZ) / (STAIR.maxZ - STAIR.minZ)) * STAIR.top));
+        } else {
+          player.position.y = 0;
+        }
+        placeCamera(player.position, 1.5, colliders);
         player.visible = cam.dist > 0.4;
         setInCar(false);
         const sw = moving ? Math.sin(walkPhase) * 0.55 : 0;
@@ -242,6 +284,22 @@ export function Game() {
         playerParts.armL.rotation.x = -sw * 0.7;
         playerParts.armR.rotation.x = sw * 0.7;
         playerParts.head.rotation.y = Math.sin(t * 0.7) * 0.15;
+      }
+
+      // lecture system: professor to front, students to chairs
+      if (activeLecture && state.inside !== undefined) {
+        const prof = professors[0];
+        if (prof) {
+          prof.target.copy(interior.professorSpot);
+          prof.idle = 0;
+        }
+        interior.chairs.forEach((ch, i) => {
+          const st = students[i % students.length];
+          if (st && activeLecture) {
+            st.target.copy(ch.pos);
+            st.idle = 0;
+          }
+        });
       }
 
       for (const w of walkers) {
@@ -258,13 +316,19 @@ export function Game() {
         const dir = new THREE.Vector3().subVectors(w.target, g.position);
         dir.y = 0;
         if (dir.length() < 1.5) {
-          newTarget(w);
-          w.idle = 1 + Math.random() * 4;
+          if (!activeLecture) newTarget(w);
+          else w.idle = 5;
           continue;
         }
         dir.normalize();
         g.position.addScaledVector(dir, w.speed * dt);
-        clampWorld(g.position);
+        if (!state.inside || g.position.x > -50) {
+          clampWorld(g.position);
+          resolveCollision(g.position, 0.5, colliders);
+        } else {
+          g.position.x = Math.max(-49.5, Math.min(-8.5, g.position.x));
+          g.position.z = Math.max(-62.5, Math.min(-43.5, g.position.z));
+        }
         g.rotation.y = Math.atan2(dir.x, dir.z);
         const ph = (t * 6 + g.position.x) % (Math.PI * 2);
         const sw = Math.sin(ph) * 0.5;
@@ -291,8 +355,8 @@ export function Game() {
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("wheel", onWheel);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("pointerup", onPointerUp);
       el.removeEventListener("pointerdown", onPointerDown);
-      el.removeEventListener("pointerup", onPointerUp);
       el.removeEventListener("pointermove", onPointerMove);
       renderer.dispose();
       mount.removeChild(renderer.domElement);
@@ -306,12 +370,28 @@ export function Game() {
       <div className="absolute left-3 top-3 rounded bg-black/60 p-3 text-sm text-white">
         <div className="font-semibold">Campus Ride — Belrose</div>
         <div>WASD: bewegen · Shift: sprint · Spatie: handrem</div>
-        <div>E: auto / praten / deur</div>
-        <div>Muis slepen: camera draaien · Scroll: zoom (1e persoon ↔ ver weg)</div>
+        <div>E: auto / praten / deur / <b>zitten</b> · T: rooster</div>
+        <div>Klik: muis vastpakken (Esc = los) · Sleep: draaien · Scroll: zoom</div>
       </div>
+      <div className="absolute right-3 top-3 rounded bg-black/60 px-3 py-2 text-right text-sm text-white">
+        <div className="font-mono text-lg">{hud.time}</div>
+        <div className="text-amber-300">{hud.lecture}</div>
+      </div>
+      {showTable && (
+        <div className="absolute left-1/2 top-16 w-72 -translate-x-1/2 rounded-lg bg-white/95 p-4 text-black shadow-lg">
+          <div className="mb-2 font-semibold">📅 Rooster — Belrose University</div>
+          {LECTURES.map((l) => (
+            <div key={l.name} className="flex justify-between text-sm">
+              <span>{String(Math.floor(l.start / 60)).padStart(2, "0")}:{String(l.start % 60).padStart(2, "0")}–{String(Math.floor(l.end / 60)).padStart(2, "0")}:{String(l.end % 60).padStart(2, "0")}</span>
+              <span>{l.name}</span>
+            </div>
+          ))}
+          <button className="mt-2 rounded bg-black px-3 py-1 text-xs text-white" onClick={() => setShowTable(false)}>Sluiten (T)</button>
+        </div>
+      )}
       <a
         href="create"
-        className="absolute right-3 top-3 rounded bg-white/80 px-3 py-1 text-sm font-medium text-black"
+        className="absolute bottom-3 right-3 rounded bg-white/80 px-3 py-1 text-sm font-medium text-black"
       >
         Character bewerken
       </a>
