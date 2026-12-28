@@ -111,7 +111,7 @@ export function Game() {
     const state = { inCar: false, speed: 0, inside: false, sitting: false };
     const DOOR_OUT = new THREE.Vector3(-40, 0, -45.5);
     const DOOR_IN = new THREE.Vector3(-40, 0, -47.5);
-    const STAIR = { minX: -47, maxX: -33, minZ: -38, maxZ: -31.4, top: 3.25 };
+    const STAIR = { minX: -48, maxX: -32, minZ: -38.5, maxZ: -28.8, top: 2.5 };
 
     const cam = { yaw: Math.PI, pitch: 0.35, dist: settingsRef.current.camDist };
     let dragging = false;
@@ -158,12 +158,12 @@ export function Game() {
           }
         } else if (
           player.position.x > -50 && player.position.x < -30 &&
-          player.position.z > -47.5 && player.position.z < -37
+          player.position.z > -47.5 && player.position.z < -28
         ) {
           state.inside = true;
           mansion.visible = false;
           interior.group.visible = true;
-          player.position.set(-40, 0, -50);
+          player.position.set(-17, 0, -55);
         }
       }
     };
@@ -276,8 +276,8 @@ export function Game() {
           player.position.x += move.x * 4 * dt;
           player.position.z += move.z * 4 * dt;
           player.rotation.y = Math.atan2(move.x, move.z);
-          player.position.x = Math.max(-49.5, Math.min(-8.5, player.position.x));
-          player.position.z = Math.max(-62.5, Math.min(-43.5, player.position.z));
+          player.position.x = Math.max(-70, Math.min(-9, player.position.x));
+          player.position.z = Math.max(-73, Math.min(-37, player.position.z));
           resolveCollision(player.position, 0.5, interior.intColliders);
           walkPhase += dt * 9;
         }
@@ -324,7 +324,7 @@ export function Game() {
           walkPhase += dt * (sprint > 6 ? 14 : 9);
         }
         if (player.position.x > STAIR.minX && player.position.x < STAIR.maxX && player.position.z > STAIR.minZ && player.position.z < STAIR.maxZ) {
-          player.position.y = Math.min(STAIR.top, Math.max(0, ((player.position.z - STAIR.minZ) / (STAIR.maxZ - STAIR.minZ)) * STAIR.top));
+          player.position.y = Math.min(STAIR.top, Math.max(0, ((STAIR.maxZ - player.position.z) / (STAIR.maxZ - STAIR.minZ)) * STAIR.top));
         } else {
           player.position.y = 0;
         }
@@ -379,8 +379,8 @@ export function Game() {
           clampWorld(g.position);
           resolveCollision(g.position, 0.5, colliders);
         } else {
-          g.position.x = Math.max(-49.5, Math.min(-8.5, g.position.x));
-          g.position.z = Math.max(-62.5, Math.min(-43.5, g.position.z));
+          g.position.x = Math.max(-70, Math.min(-9, g.position.x));
+          g.position.z = Math.max(-73, Math.min(-37, g.position.z));
         }
         g.rotation.y = Math.atan2(dir.x, dir.z);
         const ph = (t * 6 + g.position.x) % (Math.PI * 2);

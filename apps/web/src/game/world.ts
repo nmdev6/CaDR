@@ -210,7 +210,7 @@ function buildMansion(scene: THREE.Scene): THREE.Group {
   const stone = new THREE.MeshStandardMaterial({ map: textures.limestone(), roughness: 0.9 });
   const roofMat = new THREE.MeshStandardMaterial({ map: textures.roofTile(), roughness: 0.9 });
   const glassMat = new THREE.MeshStandardMaterial({ map: textures.glass(), metalness: 0.5, roughness: 0.12 });
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0xf2ede0, roughness: 0.7 });
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0xf5f0e2, roughness: 0.6 });
   const shutterMat = new THREE.MeshStandardMaterial({ color: 0x3d5a45, roughness: 0.9 });
   const doorMat = new THREE.MeshStandardMaterial({ color: 0x4a3220, roughness: 0.7 });
 
@@ -223,140 +223,157 @@ function buildMansion(scene: THREE.Scene): THREE.Group {
     return m;
   };
 
+  // main block + wings
   addBox(w, h, d, 0, h / 2, 0, stone);
   addBox(16, h - 4, d + 2, -w / 2 - 8, (h - 4) / 2, 0, stone);
   addBox(16, h - 4, d + 2, w / 2 + 8, (h - 4) / 2, 0, stone);
-
+  // cornice + roof + balustrade + chimneys
+  addBox(w + 36, 0.7, d + 3, 0, h + 0.35, 0, stone);
   const roofH = 5;
-  const roofL = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, w + 34, 3, 1), roofMat);
-  roofL.rotation.z = Math.PI / 2;
-  roofL.rotation.y = Math.PI / 2;
-  roofL.scale.set(1, roofH, 1);
-  roofL.position.set(0, h + roofH / 2 - 0.1, 0);
-  roofL.castShadow = true;
-  g.add(roofL);
+  const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, w + 34, 3, 1), roofMat);
+  roof.rotation.z = Math.PI / 2;
+  roof.rotation.y = Math.PI / 2;
+  roof.scale.set(1, roofH, 1);
+  roof.position.set(0, h + roofH / 2 + 0.6, 0);
+  roof.castShadow = true;
+  g.add(roof);
+  for (let i = 0; i < 14; i++) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.1, 0.3), stone);
+    post.position.set(-w / 2 - 16 + i * ((w + 32) / 13), h + 1.25, d / 2 + 0.4);
+    g.add(post);
+  }
+  addBox(w + 34, 0.25, 0.45, 0, h + 1.8, d / 2 + 0.4, stone);
+  for (const cx of [-w / 4, 0, w / 4]) addBox(2, 2.6, 2, cx, h + roofH + 1.4, -d / 4, stone);
+  // quoins
+  for (const [qx, qz] of [[-w / 2, d / 2], [w / 2, d / 2], [-w / 2, -d / 2], [w / 2, -d / 2]] as const) {
+    for (let f = 0; f < 8; f++) addBox(2, 1.1, 2, qx + (f % 2 ? 0.3 : -0.3), 0.55 + f * 1.1, qz + (f % 2 ? 0.3 : -0.3), stone);
+  }
 
-  const win = (px: number, py: number, pz: number, ry = 0, balcony = false) => {
-    const winG = new THREE.Group();
+  // windows with frames, shutters, balconies on middle floor
+  const railMat = new THREE.MeshStandardMaterial({ color: 0x1c1c22, metalness: 0.6, roughness: 0.4 });
+  const win = (px: number, py: number, pz: number, ry: number, balcony: boolean) => {
+    const wg = new THREE.Group();
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(2, 3.1, 0.14), frameMat);
+    frame.position.z = -0.06;
+    wg.add(frame);
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.6), glassMat);
-    winG.add(glass);
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(1.9, 3.0, 0.12), frameMat);
-    frame.position.z = -0.05;
-    winG.add(frame);
-    const shL = new THREE.Mesh(new THREE.BoxGeometry(0.5, 2.6, 0.08), shutterMat);
-    shL.position.set(-1.15, 0, 0.04);
-    winG.add(shL);
-    const shR = shL.clone();
-    shR.position.x = 1.15;
-    winG.add(shR);
-    if (balcony) {
-      const railMat = new THREE.MeshStandardMaterial({ color: 0x1c1c22, roughness: 0.5, metalness: 0.6 });
-      const floor = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.9), stone);
-      floor.position.set(0, -1.62, 0.45);
-      winG.add(floor);
-      for (let i = 0; i < 9; i++) {
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.7, 0.05), railMat);
-        bar.position.set(-0.95 + i * 0.24, -1.15, 0.85);
-        winG.add(bar);
-      }
-      const top = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.08, 0.08), railMat);
-      top.position.set(0, -0.78, 0.85);
-      winG.add(top);
+    wg.add(glass);
+    for (const side of [-1, 1]) {
+      const sh = new THREE.Mesh(new THREE.BoxGeometry(0.5, 2.6, 0.08), shutterMat);
+      sh.position.set(side * 1.2, 0, 0.05);
+      wg.add(sh);
     }
-    winG.position.set(px, py, pz);
-    winG.rotation.y = ry;
-    g.add(winG);
+    if (balcony) {
+      const bf = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 1), stone);
+      bf.position.set(0, -1.68, 0.5);
+      wg.add(bf);
+      for (let i = 0; i < 10; i++) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.7, 0.05), railMat);
+        bar.position.set(-1.05 + i * 0.23, -1.3, 0.95);
+        wg.add(bar);
+      }
+      const top = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.08, 0.08), railMat);
+      top.position.set(0, -0.92, 0.95);
+      wg.add(top);
+    }
+    wg.position.set(px, py, pz);
+    wg.rotation.y = ry;
+    g.add(wg);
   };
-
-  const cols = Math.floor(w / 5);
+  const cols = 9;
   for (let f = 0; f < 3; f++) {
-    const py = 3 + f * 4.6;
+    const py = 3.2 + f * 4.6;
     for (let c = 0; c < cols; c++) {
       const px = -w / 2 + 3 + c * ((w - 6) / (cols - 1));
-      win(px, py, d / 2 + 0.06, 0, f === 1);
-      if (f < 2) win(px, py, -d / 2 - 0.06, Math.PI);
+      win(px, py, d / 2 + 0.07, 0, f === 1);
+      if (f < 2) win(px, py, -d / 2 - 0.07, Math.PI, false);
     }
   }
   for (const wx of [-w / 2 - 8, w / 2 + 8]) {
-    for (let f = 0; f < 2; f++) win(wx, 3 + f * 4.6, (d + 2) / 2 + 0.06, 0, f === 1);
+    for (let f = 0; f < 2; f++) win(wx, 3.2 + f * 4.6, (d + 2) / 2 + 0.07, 0, f === 1);
   }
 
-  for (const [qx, qz] of [[-w / 2 - 8, 0], [w / 2 + 8, 0]] as const) {
-    for (let f = 0; f < 4; f++) {
-      addBox(2.2, 1.4, d + 2.4, qx + (f % 2 ? 0.4 : -0.4), 0.7 + f * 1.4, qz, stone);
-    }
-  }
-
-  for (const cx of [-w / 4, 0, w / 4]) {
-    addBox(2, 2.6, 2, cx, h + roofH + 0.6, -d / 4, stone);
-  }
-
-  const porticoX = 0;
-  const porticoZ = d / 2 + 4;
-  for (let i = 0; i < 5; i++) {
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.8, 9, 14), stone);
-    col.position.set(porticoX - 8 + i * 4, 4.5, porticoZ);
+  // ===== CENTRAL PORTICO + ENTRANCE =====
+  const porticoZ = d / 2 + 6; // column line
+  // platform
+  addBox(26, 2.5, 9, 0, 1.25, d / 2 + 3.5, stone);
+  // 6 columns on platform
+  for (let i = 0; i < 6; i++) {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.85, 9, 14), stone);
+    col.position.set(-12.5 + i * 5, 2.5 + 4.5, porticoZ);
     col.castShadow = true;
     g.add(col);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(2, 0.5, 2), stone);
+    base.position.set(-12.5 + i * 5, 2.75, porticoZ);
+    g.add(base);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(2, 0.5, 2), stone);
+    cap.position.set(-12.5 + i * 5, 12, porticoZ);
+    g.add(cap);
   }
-  const pediment = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 21, 3, 1), stone);
-  pediment.rotation.z = Math.PI / 2;
-  pediment.scale.set(1, 2.6, 1);
-  pediment.position.set(porticoX, 9.6, porticoZ);
-  g.add(pediment);
-  addBox(22, 0.8, 9, porticoX, 9.2, porticoZ, stone);
-
-  addBox(5, 6, 1, porticoX, 3, d / 2 + 0.1, doorMat);
-  addBox(2, 4, 1.2, porticoX - 4, 2, d / 2 + 0.1, doorMat);
-  addBox(2, 4, 1.2, porticoX + 4, 2, d / 2 + 0.1, doorMat);
-
-  for (let s = 0; s < 6; s++) {
-    addBox(14 - s * 1.4, 0.5, 1.4, porticoX, 0.25 + s * 0.5, porticoZ + 4 + s * 1.1, stone);
-  }
-  for (const side of [-1, 1]) {
-    for (let s = 0; s < 6; s++) {
-      addBox(0.5, 0.5 + s * 0.5, 1.4, porticoX + side * (7.2 - s * 0.7), 0.25 + s * 0.5, porticoZ + 4 + s * 1.1, stone);
-    }
-    addBox(0.4, 0.9, 8.5, porticoX + side * 7.2, 1.15, porticoZ + 7.5, stone);
-  }
-  const planterMat = new THREE.MeshStandardMaterial({ map: textures.limestone(), roughness: 0.9 });
-  const flowerMat = new THREE.MeshStandardMaterial({ color: 0xe05a7a, roughness: 1 });
-  for (const side of [-1, 1]) {
-    addBox(1.6, 0.9, 1.6, porticoX + side * 9.5, 0.45, porticoZ + 8.5, planterMat);
-    for (let i = 0; i < 3; i++) {
-      const fl = new THREE.Mesh(new THREE.SphereGeometry(0.35, 6, 5), flowerMat);
-      fl.position.set(porticoX + side * 9.5 + (i - 1) * 0.45, 1.15, porticoZ + 8.5);
-      g.add(fl);
-    }
-  }
-
-  addBox(9, 1.6, 3, porticoX, h - 2.2, d / 2 + 1.2, stone);
+  // entablature + pediment
+  addBox(27, 1.2, 10, 0, 12.6, porticoZ, stone);
+  const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 28, 3, 1), stone);
+  ped.rotation.z = Math.PI / 2;
+  ped.scale.set(1, 3, 1);
+  ped.position.set(0, 13.8, porticoZ);
+  g.add(ped);
+  // balcony above door
+  addBox(9, 1.4, 2.6, 0, h - 2.4, d / 2 + 1.4, stone);
   for (let i = 0; i < 5; i++) {
-    const bal = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1, 0.25), frameMat);
-    bal.position.set(porticoX - 3.6 + i * 1.8, h - 1.1, d / 2 + 2.4);
-    g.add(bal);
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1, 0.22), frameMat);
+    b.position.set(-3.6 + i * 1.8, h - 1.1, d / 2 + 2.6);
+    g.add(b);
   }
-  addBox(9, 0.2, 0.3, porticoX, h - 0.55, d / 2 + 2.4, frameMat);
-
-  for (let i = 0; i < 12; i++) {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.1, 0.3), stone);
-    post.position.set(-w / 2 - 16 + i * ((w + 32) / 11), h + 0.55, d / 2 + 0.3);
-    g.add(post);
+  addBox(9, 0.18, 0.3, 0, h - 0.55, d / 2 + 2.6, frameMat);
+  // doors
+  addBox(5, 6.5, 0.6, 0, 3.25, d / 2 + 0.15, doorMat);
+  addBox(2.2, 4.5, 0.6, -4.5, 2.25, d / 2 + 0.15, doorMat);
+  addBox(2.2, 4.5, 0.6, 4.5, 2.25, d / 2 + 0.15, doorMat);
+  // lanterns
+  const lanternMat = new THREE.MeshStandardMaterial({ color: 0x2a2a30, emissive: 0xffdf9a, emissiveIntensity: 0.8 });
+  for (const lx of [-8, 8]) {
+    const l = new THREE.Mesh(new THREE.SphereGeometry(0.35), lanternMat);
+    l.position.set(lx, 6, d / 2 + 0.5);
+    g.add(l);
   }
-  addBox(w + 34, 0.25, 0.4, 0, h + 1.1, d / 2 + 0.3, stone);
-
+  // banners
   const bannerMat = new THREE.MeshStandardMaterial({ map: textures.banner(), side: THREE.DoubleSide, roughness: 0.9 });
-  for (const bx of [porticoX - 12, porticoX + 12]) {
+  for (const bx of [-14, 14]) {
     const b = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 4.4), bannerMat);
-    b.position.set(bx, h - 3.4, d / 2 + 0.35);
+    b.position.set(bx, h - 3.6, d / 2 + 0.4);
     g.add(b);
   }
 
-  const lanternMat = new THREE.MeshStandardMaterial({ color: 0x2a2a30, emissive: 0xffdf9a, emissiveIntensity: 0.8 });
-  for (const lx of [porticoX - 8, porticoX + 8]) {
-    const l = new THREE.Mesh(new THREE.SphereGeometry(0.35), lanternMat);
-    l.position.set(lx, 5.5, d / 2 + 0.5);
-    g.add(l);
+  // ===== MAIN STAIRCASE: centered, facing outward (+z), 8 steps =====
+  const stairTop = d / 2 + 8;      // z of top step (platform front edge)
+  const stepCount = 8;
+  const stepRun = 1.15;
+  const stepH = 2.5 / stepCount;
+  for (let sIdx = 0; sIdx < stepCount; sIdx++) {
+    addBox(16, stepH * (sIdx + 1), 1.15, 0, (stepH * (sIdx + 1)) / 2, stairTop + (sIdx + 0.5) * stepRun, stone);
+  }
+  // symmetrical railings
+  for (const side of [-1, 1]) {
+    for (let sIdx = 0; sIdx < stepCount; sIdx++) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.35, stepH * (sIdx + 1) + 0.9, 0.35), stone);
+      post.position.set(side * 8.3, (stepH * (sIdx + 1) + 0.9) / 2 + stepH * (sIdx + 1) / 2, stairTop + (sIdx + 0.5) * stepRun);
+      post.castShadow = true;
+      g.add(post);
+    }
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.25, stepCount * stepRun), stone);
+    rail.position.set(side * 8.3, 2.5 + 0.9 + 0.1, stairTop + (stepCount * stepRun) / 2);
+    rail.rotation.x = Math.atan2(2.5, stepCount * stepRun);
+    g.add(rail);
+  }
+  // planters at stair base
+  const flowerMat = new THREE.MeshStandardMaterial({ color: 0xe05a7a, roughness: 1 });
+  for (const side of [-1, 1]) {
+    addBox(1.8, 1, 1.8, side * 10, 0.5, stairTop + stepCount * stepRun + 1, stone);
+    for (let i = 0; i < 3; i++) {
+      const fl = new THREE.Mesh(new THREE.SphereGeometry(0.35, 6, 5), flowerMat);
+      fl.position.set(side * 10 + (i - 1) * 0.5, 1.2, stairTop + stepCount * stepRun + 1);
+      g.add(fl);
+    }
   }
 
   g.position.set(x, 0, z);
@@ -364,9 +381,7 @@ function buildMansion(scene: THREE.Scene): THREE.Group {
   col(x, z, w, d);
   col(x - w / 2 - 8, z, 16, d + 2);
   col(x + w / 2 + 8, z, 16, d + 2);
-  for (let i = 0; i < 5; i++) {
-    col(x + porticoX - 8 + i * 4, z + porticoZ, 1.4, 1.4);
-  }
+  for (let i = 0; i < 6; i++) col(x - 12.5 + i * 5, z + porticoZ, 1.8, 1.8);
   return g;
 }
 
