@@ -92,4 +92,74 @@ export const textures = {
     });
     return t;
   },
+  limestone: () => {
+    const t = canvasTex(256, (ctx, s) => {
+      ctx.fillStyle = "#e8dfc8";
+      ctx.fillRect(0, 0, s, s);
+      const bh = 32, bw = 85;
+      for (let y = 0, row = 0; y < s; y += bh, row++) {
+        for (let x = -bw; x < s + bw; x += bw) {
+          const off = row % 2 ? bw / 2 : 0;
+          ctx.fillStyle = `hsl(${44 + Math.random() * 8}, ${30 + Math.random() * 12}%, ${82 + Math.random() * 8}%)`;
+          ctx.fillRect(x + off + 2, y + 2, bw - 4, bh - 4);
+        }
+      }
+      for (let i = 0; i < 250; i++) {
+        ctx.fillStyle = "rgba(120,110,90,0.08)";
+        ctx.beginPath();
+        ctx.arc(Math.random() * s, Math.random() * s, 1 + Math.random() * 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+    t.repeat.set(6, 3);
+    return t;
+  },
+  roofTile: () => {
+    const t = canvasTex(256, (ctx, s) => {
+      ctx.fillStyle = "#8a5a48";
+      ctx.fillRect(0, 0, s, s);
+      for (let y = 0; y < s; y += 16) {
+        for (let x = 0; x < s; x += 32) {
+          ctx.fillStyle = `hsl(${14 + Math.random() * 6}, ${38 + Math.random() * 10}%, ${32 + Math.random() * 8}%)`;
+          ctx.beginPath();
+          ctx.arc(x + ((y / 16) % 2 ? 16 : 0), y + 8, 15, Math.PI, 0);
+          ctx.fill();
+        }
+      }
+    });
+    t.repeat.set(10, 4);
+    return t;
+  },
+  gravel: () => {
+    const t = canvasTex(256, (ctx, s) => noise(ctx, s, "#c9c2b0", ["#bdb6a4", "#d4cec0", "#a8a294"], 1200, 2.5));
+    t.repeat.set(6, 6);
+    return t;
+  },
+  lawn: () => {
+    const t = canvasTex(256, (ctx, s) => noise(ctx, s, "#5a9a40", ["#4e8f3a", "#68a848", "#3f7a30"], 1400, 2));
+    t.repeat.set(30, 30);
+    return t;
+  },
+  banner: () => {
+    const t = canvasTex(128, (ctx, s) => {
+      ctx.fillStyle = "#1d3f8f";
+      ctx.fillRect(0, 0, s, s * 2);
+      ctx.strokeStyle = "#e8c84a";
+      ctx.lineWidth = 6;
+      ctx.strokeRect(8, 8, s - 16, s * 2 - 16);
+      ctx.fillStyle = "#e8c84a";
+      ctx.beginPath();
+      ctx.arc(s / 2, 70, 34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#1d3f8f";
+      ctx.font = "bold 30px Georgia";
+      ctx.textAlign = "center";
+      ctx.fillText("B", s / 2, 82);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 20px Georgia";
+      ctx.fillText("BELROSE", s / 2, 150);
+      ctx.fillText("UNIVERSITY", s / 2, 174);
+    });
+    return t;
+  },
 };

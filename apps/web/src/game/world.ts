@@ -3,28 +3,38 @@ import { textures } from "./textures";
 
 export const WORLD_SIZE = 260;
 
-export function buildWorld(scene: THREE.Scene): void {
-  scene.background = new THREE.Color(0x87ceeb);
-  scene.fog = new THREE.Fog(0x9db8d4, 90, 240);
+const MANSION = { x: -40, z: -55, w: 46, d: 18, h: 16 };
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x556655, 1.1));
-  const sun = new THREE.DirectionalLight(0xfff2dd, 2.0);
-  sun.position.set(70, 100, 50);
+export function buildWorld(scene: THREE.Scene): void {
+  scene.background = new THREE.Color(0x9ec8e8);
+  scene.fog = new THREE.Fog(0xaecbe0, 100, 300);
+
+  scene.add(new THREE.HemisphereLight(0xfff8ec, 0x6a7a5a, 1.15));
+  const sun = new THREE.DirectionalLight(0xffe8c4, 2.2);
+  sun.position.set(80, 110, 60);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = -120;
-  sun.shadow.camera.right = 120;
-  sun.shadow.camera.top = 120;
-  sun.shadow.camera.bottom = -120;
+  sun.shadow.camera.left = -130;
+  sun.shadow.camera.right = 130;
+  sun.shadow.camera.top = 130;
+  sun.shadow.camera.bottom = -130;
   scene.add(sun);
 
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE),
-    new THREE.MeshStandardMaterial({ map: textures.grass(), roughness: 1 }),
+    new THREE.MeshStandardMaterial({ map: textures.lawn(), roughness: 1 }),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scene.add(ground);
+
+  const sea = new THREE.Mesh(
+    new THREE.PlaneGeometry(900, 500),
+    new THREE.MeshStandardMaterial({ color: 0x1e6fa8, roughness: 0.35, metalness: 0.1 }),
+  );
+  sea.rotation.x = -Math.PI / 2;
+  sea.position.set(0, -0.6, WORLD_SIZE / 2 + 220);
+  scene.add(sea);
 
   const roadMat = new THREE.MeshStandardMaterial({ map: textures.asphalt(), roughness: 0.9 });
   const walkMat = new THREE.MeshStandardMaterial({ map: textures.sidewalk(), roughness: 1 });
@@ -34,76 +44,29 @@ export function buildWorld(scene: THREE.Scene): void {
     road.position.set(x, 0.02, z);
     road.receiveShadow = true;
     scene.add(road);
-    const sw = 3;
-    for (const [sx, sz, sw2, sd2] of [
-      [x - w / 2 - sw / 2, z, sw, d],
-      [x + w / 2 + sw / 2, z, sw, d],
-    ] as const) {
-      if (Math.abs(x) > WORLD_SIZE / 2) continue;
-      const walk = new THREE.Mesh(new THREE.PlaneGeometry(sw2, sd2), walkMat);
-      walk.rotation.x = -Math.PI / 2;
-      walk.position.set(sx, 0.015, sz);
-      walk.receiveShadow = true;
-      scene.add(walk);
-    }
-    if (d > w) {
-      for (const sz of [z - d / 2 - sw / 2, z + d / 2 + sw / 2]) {
-        const walk = new THREE.Mesh(new THREE.PlaneGeometry(w, sw), walkMat);
-        walk.rotation.x = -Math.PI / 2;
-        walk.position.set(x, 0.015, sz);
-        scene.add(walk);
-      }
-    }
   };
-  addRoad(0, 0, 14, WORLD_SIZE);
-  addRoad(0, 0, WORLD_SIZE, 14);
-  addRoad(0, -70, 10, 70);
-  addRoad(60, 30, 10, 110);
-  addRoad(-70, 50, 10, 90);
+  addRoad(0, 10, 14, WORLD_SIZE);
+  addRoad(0, 10, WORLD_SIZE, 14);
+  addRoad(60, 40, 10, 100);
+  addRoad(-80, 60, 10, 80);
 
-  const brickMat = new THREE.MeshStandardMaterial({ map: textures.brick(), roughness: 0.95 });
-  const concMat = new THREE.MeshStandardMaterial({ map: textures.concrete(), roughness: 1 });
-  const glassMat = new THREE.MeshStandardMaterial({ map: textures.glass(), metalness: 0.4, roughness: 0.15 });
-
-  const building = (
-    w: number, h: number, d: number, x: number, z: number,
-    wall: THREE.Material = brickMat, windows = true,
-  ) => {
-    const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wall);
-    body.position.y = h / 2;
-    body.castShadow = true;
-    body.receiveShadow = true;
-    g.add(body);
-    if (windows) {
-      const rows = Math.max(1, Math.floor(h / 4));
-      const cols = Math.max(1, Math.floor(w / 4));
-      const winGeo = new THREE.PlaneGeometry(1.6, 2.2);
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          const win = new THREE.Mesh(winGeo, glassMat);
-          win.position.set(-w / 2 + 2.4 + c * ((w - 4) / Math.max(1, cols - 1)), 2.5 + r * 3.6, d / 2 + 0.01);
-          g.add(win);
-        }
-      }
-    }
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 0.5, d + 0.6), concMat);
-    roof.position.y = h + 0.25;
-    g.add(roof);
-    g.position.set(x, 0, z);
-    scene.add(g);
-    return g;
+  const gravelMat = new THREE.MeshStandardMaterial({ map: textures.gravel(), roughness: 1 });
+  const path = (x: number, z: number, w: number, d: number, ry = 0) => {
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), gravelMat);
+    p.rotation.x = -Math.PI / 2;
+    p.rotation.z = ry;
+    p.position.set(x, 0.015, z);
+    p.receiveShadow = true;
+    scene.add(p);
   };
+  path(-40, -30, 8, 30);
+  path(-40, -20, 40, 7);
+  path(-15, -35, 7, 45, 0.5);
+  path(-65, -35, 7, 45, -0.5);
+  path(-40, -75, 50, 7);
 
-  building(34, 20, 22, -34, -34);                 // university main
-  building(10, 8, 10, -34, -20, concMat, false);   // entrance hall
-  building(16, 9, 12, 28, -40);                     // library
-  building(12, 7, 10, -50, 28, concMat);            // dorm
-  building(14, 6, 14, 38, 48, brickMat);            // shop
-  building(18, 10, 12, -60, -60, concMat);           // cafeteria
-  building(10, 6, 8, 70, -10, brickMat, false);    // garage
-  building(12, 8, 10, 20, 70, concMat);             // apartments
-  building(12, 8, 10, -30, 80, brickMat);          // apartments
+  buildMansion(scene);
+  buildGardens(scene);
 
   const parking = new THREE.Mesh(
     new THREE.PlaneGeometry(44, 26),
@@ -114,35 +77,227 @@ export function buildWorld(scene: THREE.Scene): void {
   parking.receiveShadow = true;
   scene.add(parking);
 
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2a, roughness: 1 });
-  const leafMat = new THREE.MeshStandardMaterial({ color: 0x2f7a2f, roughness: 1 });
-  const bushMat = new THREE.MeshStandardMaterial({ color: 0x3a8a3a, roughness: 1 });
-  let placed = 0;
-  for (let i = 0; i < 60 && placed < 34; i++) {
-    const x = ((Math.sin(i * 12.9898) * 43758.5453) % 1) * 110 + 10;
-    const z = ((Math.sin(i * 78.233) * 12578.1459) % 1) * 110 + 10;
-    if (Math.abs(x) < 16 || Math.abs(z) < 16) continue;
-    if (i % 5 === 0) {
-      const bush = new THREE.Mesh(new THREE.SphereGeometry(1.1, 8, 6), bushMat);
-      bush.position.set(x, 0.7, z);
-      bush.scale.y = 0.7;
-      bush.castShadow = true;
-      scene.add(bush);
-    } else {
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.45, 2.6), trunkMat);
-      trunk.position.set(x, 1.3, z);
-      trunk.castShadow = true;
-      scene.add(trunk);
-      const leaves = new THREE.Mesh(new THREE.IcosahedronGeometry(2.1, 1), leafMat);
-      leaves.position.set(x, 4, z);
-      leaves.castShadow = true;
-      scene.add(leaves);
+  const lampMat = new THREE.MeshStandardMaterial({ color: 0x22242a });
+  const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfff2b0, emissive: 0xffe9a0, emissiveIntensity: 0.9 });
+  for (const [x, z] of [[-9, -40], [9, -20], [-9, 40], [9, 60], [50, 10], [-60, 10]] as const) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 6.5), lampMat);
+    pole.position.set(x, 3.25, z);
+    pole.castShadow = true;
+    scene.add(pole);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.35), bulbMat);
+    bulb.position.set(x, 6.6, z);
+    scene.add(bulb);
+  }
+}
+
+function buildMansion(scene: THREE.Scene): void {
+  const { x, z, w, d, h } = MANSION;
+  const g = new THREE.Group();
+  const stone = new THREE.MeshStandardMaterial({ map: textures.limestone(), roughness: 0.9 });
+  const roofMat = new THREE.MeshStandardMaterial({ map: textures.roofTile(), roughness: 0.9 });
+  const glassMat = new THREE.MeshStandardMaterial({ map: textures.glass(), metalness: 0.5, roughness: 0.12 });
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0xf2ede0, roughness: 0.7 });
+  const shutterMat = new THREE.MeshStandardMaterial({ color: 0x3d5a45, roughness: 0.9 });
+  const doorMat = new THREE.MeshStandardMaterial({ color: 0x4a3220, roughness: 0.7 });
+
+  const addBox = (bw: number, bh: number, bd: number, px: number, py: number, pz: number, mat: THREE.Material) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), mat);
+    m.position.set(px, py, pz);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    g.add(m);
+    return m;
+  };
+
+  addBox(w, h, d, 0, h / 2, 0, stone);
+  addBox(16, h - 4, d + 2, -w / 2 - 8, (h - 4) / 2, 0, stone);
+  addBox(16, h - 4, d + 2, w / 2 + 8, (h - 4) / 2, 0, stone);
+
+  const roofH = 5;
+  const roofL = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, w + 34, 3, 1), roofMat);
+  roofL.rotation.z = Math.PI / 2;
+  roofL.rotation.y = Math.PI / 2;
+  roofL.scale.set(1, roofH, 1);
+  roofL.position.set(0, h + roofH / 2 - 0.1, 0);
+  roofL.castShadow = true;
+  g.add(roofL);
+
+  const win = (px: number, py: number, pz: number, ry = 0) => {
+    const winG = new THREE.Group();
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.6), glassMat);
+    winG.add(glass);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(1.9, 3.0, 0.12), frameMat);
+    frame.position.z = -0.05;
+    winG.add(frame);
+    const shL = new THREE.Mesh(new THREE.BoxGeometry(0.5, 2.6, 0.08), shutterMat);
+    shL.position.set(-1.15, 0, 0.04);
+    winG.add(shL);
+    const shR = shL.clone();
+    shR.position.x = 1.15;
+    winG.add(shR);
+    winG.position.set(px, py, pz);
+    winG.rotation.y = ry;
+    g.add(winG);
+  };
+
+  const cols = Math.floor(w / 5);
+  for (let f = 0; f < 3; f++) {
+    const py = 3 + f * 4.6;
+    for (let c = 0; c < cols; c++) {
+      const px = -w / 2 + 3 + c * ((w - 6) / (cols - 1));
+      win(px, py, d / 2 + 0.06);
+      if (f < 2) win(px, py, -d / 2 - 0.06, Math.PI);
     }
-    placed++;
+  }
+  for (const wx of [-w / 2 - 8, w / 2 + 8]) {
+    for (let f = 0; f < 2; f++) win(wx, 3 + f * 4.6, (d + 2) / 2 + 0.06);
+  }
+
+  const porticoZ = d / 2 + 4;
+  for (let i = 0; i < 6; i++) {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.8, 9, 14), stone);
+    col.position.set(-12.5 + i * 5, 4.5, porticoZ);
+    col.castShadow = true;
+    g.add(col);
+  }
+  const pediment = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 27, 3, 1), stone);
+  pediment.rotation.z = Math.PI / 2;
+  pediment.scale.set(1, 2.6, 1);
+  pediment.position.set(0, 9.6, porticoZ);
+  g.add(pediment);
+  addBox(28, 0.8, 9, 0, 9.2, porticoZ, stone);
+
+  addBox(5, 6, 1, 0, 3, d / 2 + 0.1, doorMat);
+  addBox(2, 4, 1.2, -4, 2, d / 2 + 0.1, doorMat);
+  addBox(2, 4, 1.2, 4, 2, d / 2 + 0.1, doorMat);
+
+  for (let s = 0; s < 6; s++) {
+    addBox(16 - s * 1.6, 0.5, 1.4, 0, 0.25 + s * 0.5, porticoZ + 4 + s * 1.1, stone);
+  }
+
+  addBox(10, 1.6, 3, 0, h - 2.2, d / 2 + 1.2, stone);
+  for (let i = 0; i < 6; i++) {
+    const bal = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1, 0.25), frameMat);
+    bal.position.set(-4.5 + i * 1.8, h - 1.1, d / 2 + 2.4);
+    g.add(bal);
+  }
+  addBox(10, 0.2, 0.3, 0, h - 0.55, d / 2 + 2.4, frameMat);
+
+  for (let i = 0; i < 12; i++) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.1, 0.3), stone);
+    post.position.set(-w / 2 - 16 + i * ((w + 32) / 11), h + 0.55, d / 2 + 0.3);
+    g.add(post);
+  }
+  addBox(w + 34, 0.25, 0.4, 0, h + 1.1, d / 2 + 0.3, stone);
+
+  const bannerMat = new THREE.MeshStandardMaterial({ map: textures.banner(), side: THREE.DoubleSide, roughness: 0.9 });
+  for (const bx of [-6, 6]) {
+    const b = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 4.4), bannerMat);
+    b.position.set(bx, h - 3.4, d / 2 + 0.35);
+    g.add(b);
+  }
+
+  const lanternMat = new THREE.MeshStandardMaterial({ color: 0x2a2a30, emissive: 0xffdf9a, emissiveIntensity: 0.8 });
+  for (const lx of [-8, 8]) {
+    const l = new THREE.Mesh(new THREE.SphereGeometry(0.35), lanternMat);
+    l.position.set(lx, 5.5, d / 2 + 0.5);
+    g.add(l);
+  }
+
+  g.position.set(x, 0, z);
+  scene.add(g);
+}
+
+function buildGardens(scene: THREE.Scene): void {
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2a, roughness: 1 });
+  const pineMat = new THREE.MeshStandardMaterial({ color: 0x2c6e33, roughness: 1 });
+  const palmLeafMat = new THREE.MeshStandardMaterial({ color: 0x3f9142, side: THREE.DoubleSide, roughness: 1 });
+  const hedgeMat = new THREE.MeshStandardMaterial({ color: 0x2f7a35, roughness: 1 });
+  const bushMat = new THREE.MeshStandardMaterial({ color: 0x3a8a3a, roughness: 1 });
+
+  const pine = (x: number, z: number, s: number) => {
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25 * s, 0.4 * s, 3 * s), trunkMat);
+    trunk.position.set(x, 1.5 * s, z);
+    trunk.castShadow = true;
+    scene.add(trunk);
+    for (let i = 0; i < 3; i++) {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry((3.2 - i * 0.8) * s, 2.6 * s, 9), pineMat);
+      cone.position.set(x, (3.4 + i * 1.9) * s, z);
+      cone.castShadow = true;
+      scene.add(cone);
+    }
+  };
+  const palm = (x: number, z: number, s: number) => {
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * s, 0.3 * s, 7 * s, 8), trunkMat);
+    trunk.position.set(x, 3.5 * s, z);
+    trunk.rotation.z = (Math.random() - 0.5) * 0.15;
+    trunk.castShadow = true;
+    scene.add(trunk);
+    for (let i = 0; i < 7; i++) {
+      const leaf = new THREE.Mesh(new THREE.PlaneGeometry(1.2 * s, 4.2 * s), palmLeafMat);
+      leaf.geometry.translate(0, 2.1 * s, 0);
+      leaf.position.set(x, 7 * s, z);
+      leaf.rotation.y = (i / 7) * Math.PI * 2;
+      leaf.rotation.x = -0.5;
+      leaf.castShadow = true;
+      scene.add(leaf);
+    }
+  };
+
+  for (const [x, z, s] of [[-85, -55, 1.4], [-95, -40, 1.1], [-75, -75, 1.6], [-100, -65, 1.3], [10, -80, 1.5], [-20, -90, 1.2], [30, -75, 1.0]] as const) pine(x, z, s);
+  for (const [x, z, s] of [[-55, -30, 1.0], [-30, -28, 0.9], [-52, -38, 1.1], [15, -60, 0.8]] as const) palm(x, z, s);
+
+  for (const [x, z, w, d] of [[-60, -30, 12, 2], [-25, -30, 10, 2], [-40, -68, 14, 2], [-40, -42, 2, 10]] as const) {
+    const hedge = new THREE.Mesh(new THREE.BoxGeometry(w, 1.1, d), hedgeMat);
+    hedge.position.set(x, 0.55, z);
+    hedge.castShadow = true;
+    scene.add(hedge);
+  }
+
+  const flowerCols = [0xe05a7a, 0xf0c040, 0x9a6ae0, 0xf0f0f0, 0xe07a3a];
+  for (let i = 0; i < 30; i++) {
+    const x = -70 + Math.random() * 60;
+    const z = -45 + Math.random() * 35;
+    if (Math.abs(x - -40) < 26 && Math.abs(z - -30) < 12) continue;
+    const f = new THREE.Mesh(
+      new THREE.SphereGeometry(0.25 + Math.random() * 0.2, 6, 5),
+      new THREE.MeshStandardMaterial({ color: flowerCols[i % flowerCols.length], roughness: 1 }),
+    );
+    f.position.set(x, 0.25, z);
+    scene.add(f);
+  }
+
+  for (let i = 0; i < 16; i++) {
+    const bush = new THREE.Mesh(new THREE.SphereGeometry(0.9 + Math.random() * 0.6, 8, 6), bushMat);
+    const x = -80 + Math.random() * 100;
+    const z = -80 + Math.random() * 80;
+    bush.position.set(x, 0.6, z);
+    bush.scale.y = 0.75;
+    bush.castShadow = true;
+    scene.add(bush);
+  }
+
+  const chairCols = [0xe05a3a, 0x3a7ae0, 0xf0c040, 0x3ae08a, 0xe03a8a];
+  for (let i = 0; i < 12; i++) {
+    const chair = new THREE.Group();
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.08, 0.6), new THREE.MeshStandardMaterial({ color: chairCols[i % chairCols.length] }));
+    seat.position.y = 0.45;
+    chair.add(seat);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.7, 0.08), seat.material);
+    back.position.set(0, 0.85, -0.26);
+    chair.add(back);
+    for (const [cx, cz] of [[-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]] as const) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.45, 0.07), trunkMat);
+      leg.position.set(cx, 0.22, cz);
+      chair.add(leg);
+    }
+    chair.position.set(-30 + Math.random() * 20, 0, -24 + Math.random() * 8);
+    chair.rotation.y = Math.random() * Math.PI;
+    scene.add(chair);
   }
 
   const benchMat = new THREE.MeshStandardMaterial({ color: 0x7a5230, roughness: 1 });
-  for (const [x, z, ry] of [[-24, -16, 0], [-20, -44, Math.PI], [30, -30, Math.PI / 2], [10, 30, 0]] as const) {
+  for (const [x, z, ry] of [[-24, -22, 0], [-56, -26, Math.PI / 2], [30, -40, Math.PI]] as const) {
     const bench = new THREE.Group();
     const seat = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.7), benchMat);
     seat.position.y = 0.5;
@@ -160,25 +315,4 @@ export function buildWorld(scene: THREE.Scene): void {
     bench.rotation.y = ry;
     scene.add(bench);
   }
-
-  const lampMat = new THREE.MeshStandardMaterial({ color: 0x22242a });
-  const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfff2b0, emissive: 0xffe9a0, emissiveIntensity: 0.9 });
-  for (const [x, z] of [[-9, -50], [9, -30], [-9, 30], [9, 50], [50, 0], [-50, 0], [30, -70], [-40, 70]] as const) {
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 6.5), lampMat);
-    pole.position.set(x, 3.25, z);
-    pole.castShadow = true;
-    scene.add(pole);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.35), bulbMat);
-    bulb.position.set(x, 6.6, z);
-    scene.add(bulb);
-  }
-
-  const signMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.6 });
-  const sign = new THREE.Mesh(new THREE.BoxGeometry(3, 1.2, 0.15), signMat);
-  sign.position.set(-34, 3.2, -22.5);
-  sign.castShadow = true;
-  scene.add(sign);
-  const signPole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 3.2), lampMat);
-  signPole.position.set(-34, 1.6, -22.5);
-  scene.add(signPole);
 }
