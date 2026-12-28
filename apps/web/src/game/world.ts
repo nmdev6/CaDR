@@ -5,6 +5,17 @@ export const WORLD_SIZE = 260;
 
 const MANSION = { x: -40, z: -55, w: 46, d: 18, h: 16 };
 
+export interface Collider {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+export const colliders: Collider[] = [];
+export const col = (cx: number, cz: number, w: number, d: number) => {
+  colliders.push({ minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2 });
+};
+
 export function buildWorld(scene: THREE.Scene): void {
   scene.background = new THREE.Color(0x9ec8e8);
   scene.fog = new THREE.Fog(0xaecbe0, 100, 300);
@@ -69,13 +80,52 @@ export function buildWorld(scene: THREE.Scene): void {
   buildGardens(scene);
 
   const drive = new THREE.Mesh(
-    new THREE.PlaneGeometry(60, 16),
-    new THREE.MeshStandardMaterial({ map: textures.gravel(), roughness: 1 }),
+    new THREE.PlaneGeometry(60, 18),
+    new THREE.MeshStandardMaterial({ map: textures.asphalt(), roughness: 0.9 }),
   );
   drive.rotation.x = -Math.PI / 2;
-  drive.position.set(MANSION.x, 0.018, MANSION.z + MANSION.d / 2 + 12);
+  drive.position.set(MANSION.x, 0.018, MANSION.z + MANSION.d / 2 + 13);
   drive.receiveShadow = true;
   scene.add(drive);
+
+  const lineMat = new THREE.MeshStandardMaterial({ color: 0xf5f5f0 });
+  for (let i = 0; i <= 10; i++) {
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 7), lineMat);
+    line.rotation.x = -Math.PI / 2;
+    line.position.set(MANSION.x - 27 + i * 6, 0.03, MANSION.z + MANSION.d / 2 + 16.5);
+    scene.add(line);
+  }
+  const lane = new THREE.Mesh(new THREE.PlaneGeometry(58, 0.25), lineMat);
+  lane.rotation.x = -Math.PI / 2;
+  lane.position.set(MANSION.x, 0.03, MANSION.z + MANSION.d / 2 + 10);
+  scene.add(lane);
+
+  const pTex = (() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const ctx = c.getContext("2d")!;
+    ctx.fillStyle = "#1d4ed8";
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 90px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("P", 64, 68);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  const pSign = new THREE.Mesh(
+    new THREE.BoxGeometry(2.4, 2.4, 0.15),
+    new THREE.MeshStandardMaterial({ map: pTex, roughness: 0.7 }),
+  );
+  pSign.position.set(MANSION.x - 30, 2.6, MANSION.z + MANSION.d / 2 + 8);
+  pSign.castShadow = true;
+  scene.add(pSign);
+  col(MANSION.x - 30, MANSION.z + MANSION.d / 2 + 8, 0.4, 0.4);
+
+  buildParkingCars(scene);
+  buildExtraBuildings(scene, textures);
 
   const signTex = (() => {
     const c = document.createElement("canvas");
@@ -99,6 +149,7 @@ export function buildWorld(scene: THREE.Scene): void {
   sign.position.set(MANSION.x, 1.25, MANSION.z + MANSION.d / 2 + 9);
   sign.castShadow = true;
   scene.add(sign);
+  col(MANSION.x, MANSION.z + MANSION.d / 2 + 9, 16, 0.8);
 
   const topMat = new THREE.MeshStandardMaterial({ color: 0x2f7a35, roughness: 1 });
   for (const tx of [MANSION.x - 16, MANSION.x + 8]) {
@@ -290,6 +341,8 @@ function buildMansion(scene: THREE.Scene): void {
 
   g.position.set(x, 0, z);
   scene.add(g);
+  col(x, z, w + 34, d + 2);
+  col(x + porticoX, z + porticoZ, 22, 12);
 }
 
 function buildGardens(scene: THREE.Scene): void {
@@ -310,6 +363,7 @@ function buildGardens(scene: THREE.Scene): void {
       cone.castShadow = true;
       scene.add(cone);
     }
+    col(x, z, 0.9 * s, 0.9 * s);
   };
   const palm = (x: number, z: number, s: number) => {
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * s, 0.3 * s, 7 * s, 8), trunkMat);
@@ -326,6 +380,7 @@ function buildGardens(scene: THREE.Scene): void {
       leaf.castShadow = true;
       scene.add(leaf);
     }
+    col(x, z, 0.7 * s, 0.7 * s);
   };
 
   for (const [x, z, s] of [[-85, -55, 1.4], [-95, -40, 1.1], [-75, -75, 1.6], [-100, -65, 1.3], [10, -80, 1.5], [-20, -90, 1.2], [30, -75, 1.0]] as const) pine(x, z, s);
@@ -336,6 +391,7 @@ function buildGardens(scene: THREE.Scene): void {
     hedge.position.set(x, 0.55, z);
     hedge.castShadow = true;
     scene.add(hedge);
+    col(x, z, w, d);
   }
 
   const flowerCols = [0xe05a7a, 0xf0c040, 0x9a6ae0, 0xf0f0f0, 0xe07a3a];
@@ -398,5 +454,94 @@ function buildGardens(scene: THREE.Scene): void {
     bench.position.set(x, 0, z);
     bench.rotation.y = ry;
     scene.add(bench);
+    col(x, z, 2.4, 1);
   }
+}
+
+function buildParkingCars(scene: THREE.Scene): void {
+  const colors = ["#3b82f6", "#f5f5f4", "#22c55e", "#eab308", "#111827"];
+  const spots: [number, number, number][] = [
+    [-58, -34, 0], [-46, -34, 0], [-34, -34, 0], [-22, -34, 0], [-10, -34, 0],
+  ];
+  for (let i = 0; i < spots.length; i++) {
+    const [x, z, ry] = spots[i];
+    const car = new THREE.Group();
+    const paint = new THREE.MeshStandardMaterial({ color: colors[i], metalness: 0.7, roughness: 0.25 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.55, 3.6), paint);
+    body.position.y = 0.55;
+    body.castShadow = true;
+    car.add(body);
+    const cabin = new THREE.Mesh(
+      new THREE.BoxGeometry(1.5, 0.5, 1.8),
+      new THREE.MeshStandardMaterial({ color: 0x223344, metalness: 0.9, roughness: 0.1 }),
+    );
+    cabin.position.set(0, 1.05, -0.2);
+    car.add(cabin);
+    const wheelGeo = new THREE.CylinderGeometry(0.35, 0.35, 0.3, 12);
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111111 });
+    for (const [wx, wz] of [[-0.85, 1.2], [0.85, 1.2], [-0.85, -1.2], [0.85, -1.2]] as const) {
+      const w = new THREE.Mesh(wheelGeo, wheelMat);
+      w.rotation.z = Math.PI / 2;
+      w.position.set(wx, 0.35, wz);
+      car.add(w);
+    }
+    car.position.set(x, 0, z);
+    car.rotation.y = ry;
+    scene.add(car);
+    col(x, z, 4, 2.4);
+  }
+}
+
+function simpleBuilding(
+  scene: THREE.Scene,
+  tex: typeof textures,
+  x: number, z: number, w: number, h: number, d: number,
+  wall: THREE.Material, name: string,
+): void {
+  const g = new THREE.Group();
+  const stone = new THREE.MeshStandardMaterial({ color: 0xf2ede0, roughness: 0.7 });
+  const glassMat = new THREE.MeshStandardMaterial({ map: tex.glass(), metalness: 0.5, roughness: 0.12 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wall);
+  body.position.y = h / 2;
+  body.castShadow = true;
+  body.receiveShadow = true;
+  g.add(body);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, 0.4, d + 0.5), new THREE.MeshStandardMaterial({ map: tex.roofTile(), roughness: 0.9 }));
+  roof.position.y = h + 0.2;
+  g.add(roof);
+  const cols = Math.max(2, Math.floor(w / 5));
+  for (let f = 0; f < Math.max(1, Math.floor(h / 4.6)); f++) {
+    for (let c = 0; c < cols; c++) {
+      const px = -w / 2 + 2.5 + c * ((w - 5) / (cols - 1));
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.6), glassMat);
+      win.position.set(px, 3 + f * 4.6, d / 2 + 0.06);
+      g.add(win);
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(1.9, 3.0, 0.1), stone);
+      frame.position.set(px, 3 + f * 4.6, d / 2 + 0.02);
+      g.add(frame);
+    }
+  }
+  const door = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3.6, 0.3), new THREE.MeshStandardMaterial({ color: 0x4a3220 }));
+  door.position.set(0, 1.8, d / 2 + 0.1);
+  g.add(door);
+  for (let i = 0; i < 4; i++) {
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 6, 10), stone);
+    c.position.set(-w / 4 + i * (w / 6), 3, d / 2 + 2.5);
+    c.castShadow = true;
+    g.add(c);
+  }
+  g.position.set(x, 0, z);
+  scene.add(g);
+  col(x, z, w, d);
+  void name;
+}
+
+function buildExtraBuildings(scene: THREE.Scene, tex: typeof textures): void {
+  const lime = new THREE.MeshStandardMaterial({ map: tex.limestone(), roughness: 0.9 });
+  const brick = new THREE.MeshStandardMaterial({ map: tex.brick(), roughness: 0.95 });
+  const conc = new THREE.MeshStandardMaterial({ map: tex.concrete(), roughness: 1 });
+  simpleBuilding(scene, tex, 30, -75, 22, 12, 14, lime, "library");
+  simpleBuilding(scene, tex, 48, 25, 26, 8, 12, conc, "cafeteria");
+  simpleBuilding(scene, tex, -88, 35, 16, 10, 10, brick, "student services");
+  simpleBuilding(scene, tex, 70, -35, 14, 7, 10, brick, "garage");
 }

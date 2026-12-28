@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import { buildWorld, WORLD_SIZE } from "./world";
+import { buildWorld, colliders, WORLD_SIZE } from "./world";
 import { buildCar, buildHumanoid, randomNPC, type CharacterParts } from "./actors";
 import { loadCharacter } from "./types";
 
@@ -88,6 +88,24 @@ export function Game() {
       v.x = Math.max(-lim, Math.min(lim, v.x));
       v.z = Math.max(-lim, Math.min(lim, v.z));
     };
+    const resolveCollision = (pos: THREE.Vector3, r: number) => {
+      for (const c of colliders) {
+        const nx = Math.max(c.minX, Math.min(c.maxX, pos.x));
+        const nz = Math.max(c.minZ, Math.min(c.maxZ, pos.z));
+        const dx = pos.x - nx;
+        const dz = pos.z - nz;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < r * r) {
+          if (d2 > 1e-6) {
+            const d = Math.sqrt(d2);
+            pos.x = nx + (dx / d) * r;
+            pos.z = nz + (dz / d) * r;
+          } else {
+            pos.x = c.minX - r;
+          }
+        }
+      }
+    };
     const newTarget = (w: Walker) => {
       w.target.set(
         (Math.random() - 0.5) * (WORLD_SIZE - 20),
@@ -113,6 +131,7 @@ export function Game() {
         car.position.x += Math.sin(car.rotation.y) * state.speed * dt;
         car.position.z += Math.cos(car.rotation.y) * state.speed * dt;
         clampWorld(car.position);
+        resolveCollision(car.position, 2.2);
         camera.position.set(
           car.position.x - Math.sin(car.rotation.y) * 9,
           5.5,
@@ -135,6 +154,7 @@ export function Game() {
           player.position.z += move.z * sprint * dt;
           player.rotation.y = Math.atan2(move.x, move.z);
           clampWorld(player.position);
+          resolveCollision(player.position, 0.6);
           walkPhase += dt * (sprint > 6 ? 14 : 9);
         }
         camera.position.set(player.position.x, 6, player.position.z + 9);
