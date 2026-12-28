@@ -325,7 +325,7 @@ export function Game() {
         }
         const px = player.position.x;
         const pz = player.position.z;
-        if (px > -53 && px < -27 && pz > -47.2 && pz < -38.3) {
+        if (px > -54 && px < -26 && pz > -47.6 && pz < -37.6) {
           player.position.y = STAIR.top; // on the entrance platform
         } else if (px > STAIR.minX && px < STAIR.maxX && pz > STAIR.minZ && pz < STAIR.maxZ) {
           player.position.y = Math.min(STAIR.top, Math.max(0, ((STAIR.maxZ - pz) / (STAIR.maxZ - STAIR.minZ)) * STAIR.top));

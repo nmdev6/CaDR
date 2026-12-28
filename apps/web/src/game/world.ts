@@ -383,7 +383,7 @@ function buildMansion(scene: THREE.Scene): THREE.Group {
   col(x, z, w, d);
   col(x - w / 2 - 8, z, 16, d + 2);
   col(x + w / 2 + 8, z, 16, d + 2);
-  for (let i = 0; i < 6; i++) col(x - 12.5 + i * 5, z + porticoZ, 1.8, 1.8);
+  for (let i = 0; i < 6; i++) col(x - 12.5 + i * 5, z + porticoZ, 1.1, 1.1);
   return g;
 }
 
