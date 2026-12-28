@@ -37,7 +37,7 @@ export function Game() {
 
     const scene = new THREE.Scene();
     const { mansion, interior } = buildWorld(scene);
-    const camera = new THREE.PerspectiveCamera(60, mount.clientWidth / mount.clientHeight, 0.1, 500);
+    const camera = new THREE.PerspectiveCamera(60, mount.clientWidth / mount.clientHeight, 0.1, 600);
 
     const playerParts = buildHumanoid(cfg);
     const player = playerParts.group;
@@ -64,32 +64,14 @@ export function Game() {
     const state = { inCar: false, speed: 0, inside: false };
     const DOOR_OUT = new THREE.Vector3(-51.5, 0, -45.5);
     const DOOR_IN = new THREE.Vector3(-40, 0, -47.5);
+
+    // --- camera system: drag to rotate, wheel to zoom (FP -> far TP) ---
+    const cam = { yaw: Math.PI, pitch: 0.35, dist: 7 };
+    let dragging = false;
     const onKeyDown = (e: KeyboardEvent) => {
       keys.add(e.code);
       if (e.code === "KeyE") {
-        if (state.inside) {
-        const move = new THREE.Vector3();
-        if (keys.has("KeyW") || keys.has("ArrowUp")) move.z -= 1;
-        if (keys.has("KeyS") || keys.has("ArrowDown")) move.z += 1;
-        if (keys.has("KeyA") || keys.has("ArrowLeft")) move.x -= 1;
-        if (keys.has("KeyD") || keys.has("ArrowRight")) move.x += 1;
-        if (move.lengthSq() > 0) {
-          move.normalize();
-          player.position.x += move.x * 4 * dt;
-          player.position.z += move.z * 4 * dt;
-          player.rotation.y = Math.atan2(move.x, move.z);
-          player.position.x = Math.max(-48.5, Math.min(-31.5, player.position.x));
-          player.position.z = Math.max(-61.5, Math.min(-48.5, player.position.z));
-          walkPhase += dt * 9;
-        }
-        camera.position.set(player.position.x, 2.8, player.position.z + 4.5);
-        camera.lookAt(player.position.x, 1.2, player.position.z);
-        const sw = Math.sin(walkPhase) * 0.55;
-        playerParts.legL.rotation.x = sw;
-        playerParts.legR.rotation.x = -sw;
-        playerParts.armL.rotation.x = -sw * 0.7;
-        playerParts.armR.rotation.x = sw * 0.7;
-      } else if (state.inCar) {
+        if (state.inCar) {
           state.inCar = false;
           player.visible = true;
           player.position.copy(car.position).add(new THREE.Vector3(2.5, 0, 0));
@@ -115,8 +97,29 @@ export function Game() {
       }
     };
     const onKeyUp = (e: KeyboardEvent) => keys.delete(e.code);
+    const onWheel = (e: WheelEvent) => {
+      cam.dist = Math.max(0, Math.min(16, cam.dist + e.deltaY * 0.008));
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      dragging = true;
+      renderer.domElement.setPointerCapture(e.pointerId);
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      dragging = false;
+      renderer.domElement.releasePointerCapture(e.pointerId);
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (!dragging) return;
+      cam.yaw -= e.movementX * 0.005;
+      cam.pitch = Math.max(-0.15, Math.min(1.25, cam.pitch + e.movementY * 0.004));
+    };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("wheel", onWheel, { passive: false });
+    const el = renderer.domElement;
+    el.addEventListener("pointerdown", onPointerDown);
+    el.addEventListener("pointerup", onPointerUp);
+    el.addEventListener("pointermove", onPointerMove);
 
     const clock = new THREE.Clock();
     const clampWorld = (v: THREE.Vector3) => {
@@ -142,6 +145,20 @@ export function Game() {
         }
       }
     };
+    const camHitsCollider = (p: THREE.Vector3) =>
+      colliders.some((c) => p.x > c.minX - 0.3 && p.x < c.maxX + 0.3 && p.z > c.minZ - 0.3 && p.z < c.maxZ + 0.3 && p.y < 6);
+    const placeCamera = (target: THREE.Vector3, headY: number) => {
+      const cp = Math.cos(cam.pitch);
+      const dir = new THREE.Vector3(Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), Math.cos(cam.yaw) * cp);
+      let d = cam.dist;
+      const desired = new THREE.Vector3(target.x, target.y + headY, target.z).addScaledVector(dir, -d);
+      while (d > 0.4 && camHitsCollider(desired)) {
+        d -= 0.4;
+        desired.copy(new THREE.Vector3(target.x, target.y + headY, target.z)).addScaledVector(dir, -d);
+      }
+      camera.position.copy(desired);
+      camera.lookAt(target.x, target.y + headY, target.z);
+    };
     const newTarget = (w: Walker) => {
       w.target.set(
         (Math.random() - 0.5) * (WORLD_SIZE - 20),
@@ -157,7 +174,31 @@ export function Game() {
       const dt = Math.min(clock.getDelta(), 0.05);
       const t = clock.elapsedTime;
 
-      if (state.inCar) {
+      if (state.inside) {
+        const f = new THREE.Vector3(Math.sin(cam.yaw), 0, Math.cos(cam.yaw));
+        const r = new THREE.Vector3(f.z, 0, -f.x);
+        const move = new THREE.Vector3();
+        if (keys.has("KeyW") || keys.has("ArrowUp")) move.add(f);
+        if (keys.has("KeyS") || keys.has("ArrowDown")) move.sub(f);
+        if (keys.has("KeyA") || keys.has("ArrowLeft")) move.sub(r);
+        if (keys.has("KeyD") || keys.has("ArrowRight")) move.add(r);
+        if (move.lengthSq() > 0) {
+          move.normalize();
+          player.position.x += move.x * 4 * dt;
+          player.position.z += move.z * 4 * dt;
+          player.rotation.y = Math.atan2(move.x, move.z);
+          player.position.x = Math.max(-48.5, Math.min(-31.5, player.position.x));
+          player.position.z = Math.max(-61.5, Math.min(-48.5, player.position.z));
+          walkPhase += dt * 9;
+        }
+        placeCamera(player.position, 1.4);
+        player.visible = cam.dist > 0.4;
+        const sw = Math.sin(walkPhase) * 0.55;
+        playerParts.legL.rotation.x = sw;
+        playerParts.legR.rotation.x = -sw;
+        playerParts.armL.rotation.x = -sw * 0.7;
+        playerParts.armR.rotation.x = sw * 0.7;
+      } else if (state.inCar) {
         const fwd = (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) - (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0);
         const steer = (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) - (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0);
         state.speed += fwd * 22 * dt;
@@ -168,20 +209,19 @@ export function Game() {
         car.position.z += Math.cos(car.rotation.y) * state.speed * dt;
         clampWorld(car.position);
         resolveCollision(car.position, 2.2);
-        camera.position.set(
-          car.position.x - Math.sin(car.rotation.y) * 9,
-          5.5,
-          car.position.z - Math.cos(car.rotation.y) * 9,
-        );
-        camera.lookAt(car.position.x, 1, car.position.z);
+        const back = new THREE.Vector3(-Math.sin(car.rotation.y), 0, -Math.cos(car.rotation.y));
+        const target = new THREE.Vector3(car.position.x + back.x * 0, 0, car.position.z);
+        placeCamera(target, 1.2);
         setInCar(true);
         walkPhase = 0;
       } else {
+        const f = new THREE.Vector3(Math.sin(cam.yaw), 0, Math.cos(cam.yaw));
+        const r = new THREE.Vector3(f.z, 0, -f.x);
         const move = new THREE.Vector3();
-        if (keys.has("KeyW") || keys.has("ArrowUp")) move.z -= 1;
-        if (keys.has("KeyS") || keys.has("ArrowDown")) move.z += 1;
-        if (keys.has("KeyA") || keys.has("ArrowLeft")) move.x -= 1;
-        if (keys.has("KeyD") || keys.has("ArrowRight")) move.x += 1;
+        if (keys.has("KeyW") || keys.has("ArrowUp")) move.add(f);
+        if (keys.has("KeyS") || keys.has("ArrowDown")) move.sub(f);
+        if (keys.has("KeyA") || keys.has("ArrowLeft")) move.sub(r);
+        if (keys.has("KeyD") || keys.has("ArrowRight")) move.add(r);
         const moving = move.lengthSq() > 0;
         if (moving) {
           move.normalize();
@@ -193,10 +233,9 @@ export function Game() {
           resolveCollision(player.position, 0.6);
           walkPhase += dt * (sprint > 6 ? 14 : 9);
         }
-        camera.position.set(player.position.x, 6, player.position.z + 9);
-        camera.lookAt(player.position.x, 1.2, player.position.z);
+        placeCamera(player.position, 1.5);
+        player.visible = cam.dist > 0.4;
         setInCar(false);
-
         const sw = moving ? Math.sin(walkPhase) * 0.55 : 0;
         playerParts.legL.rotation.x = sw;
         playerParts.legR.rotation.x = -sw;
@@ -250,7 +289,11 @@ export function Game() {
       cancelAnimationFrame(raf);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("wheel", onWheel);
       window.removeEventListener("resize", onResize);
+      el.removeEventListener("pointerdown", onPointerDown);
+      el.removeEventListener("pointerup", onPointerUp);
+      el.removeEventListener("pointermove", onPointerMove);
       renderer.dispose();
       mount.removeChild(renderer.domElement);
     };
@@ -262,9 +305,9 @@ export function Game() {
       <div ref={mountRef} className="h-full w-full" />
       <div className="absolute left-3 top-3 rounded bg-black/60 p-3 text-sm text-white">
         <div className="font-semibold">Campus Ride — Belrose</div>
-        <div>WASD/ pijltjes: bewegen {inCar ? "(rijden)" : ""} · Shift: sprint</div>
-        <div>E: {inCar ? "uit auto stappen" : "auto instappen / praten / deur"}</div>
-        <div>Spatie: handrem</div>
+        <div>WASD: bewegen · Shift: sprint · Spatie: handrem</div>
+        <div>E: auto / praten / deur</div>
+        <div>Muis slepen: camera draaien · Scroll: zoom (1e persoon ↔ ver weg)</div>
       </div>
       <a
         href="create"

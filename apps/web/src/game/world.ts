@@ -360,8 +360,12 @@ function buildMansion(scene: THREE.Scene): THREE.Group {
 
   g.position.set(x, 0, z);
   scene.add(g);
-  col(x, z, w + 34, d + 2);
-  col(x + porticoX, z + porticoZ, 22, 12);
+  col(x, z, w, d);
+  col(x - w / 2 - 8, z, 16, d + 2);
+  col(x + w / 2 + 8, z, 16, d + 2);
+  for (let i = 0; i < 5; i++) {
+    col(x + porticoX - 8 + i * 4, z + porticoZ, 1.4, 1.4);
+  }
   return g;
 }
 
@@ -490,13 +494,9 @@ function buildGardens(scene: THREE.Scene): void {
     rail.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
     scene.add(rail);
   };
-  fence(-46, -44, -46, -14);
-  fence(-34, -44, -34, -14);
-  fence(-70, -30, -12, -30);
-  fence(MANSION.x - 30, -26, MANSION.x + 30, -26);
 
   const benchMat = new THREE.MeshStandardMaterial({ color: 0x7a5230, roughness: 1 });
-  for (const [x, z, ry] of [[-24, -22, 0], [-56, -26, Math.PI / 2], [30, -40, Math.PI]] as const) {
+  for (const [x, z, ry] of [[-44.5, -35, Math.PI / 2], [-35.5, -25, -Math.PI / 2], [12, 32, 0]] as const) {
     const bench = new THREE.Group();
     const seat = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.7), benchMat);
     seat.position.y = 0.5;
