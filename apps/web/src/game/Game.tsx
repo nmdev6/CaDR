@@ -36,7 +36,7 @@ export function Game() {
     mount.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    buildWorld(scene);
+    const { mansion, interior } = buildWorld(scene);
     const camera = new THREE.PerspectiveCamera(60, mount.clientWidth / mount.clientHeight, 0.1, 500);
 
     const playerParts = buildHumanoid(cfg);
@@ -61,11 +61,35 @@ export function Game() {
     });
 
     const keys = new Set<string>();
-    const state = { inCar: false, speed: 0 };
+    const state = { inCar: false, speed: 0, inside: false };
+    const DOOR_OUT = new THREE.Vector3(-51.5, 0, -45.5);
+    const DOOR_IN = new THREE.Vector3(-40, 0, -47.5);
     const onKeyDown = (e: KeyboardEvent) => {
       keys.add(e.code);
       if (e.code === "KeyE") {
-        if (state.inCar) {
+        if (state.inside) {
+        const move = new THREE.Vector3();
+        if (keys.has("KeyW") || keys.has("ArrowUp")) move.z -= 1;
+        if (keys.has("KeyS") || keys.has("ArrowDown")) move.z += 1;
+        if (keys.has("KeyA") || keys.has("ArrowLeft")) move.x -= 1;
+        if (keys.has("KeyD") || keys.has("ArrowRight")) move.x += 1;
+        if (move.lengthSq() > 0) {
+          move.normalize();
+          player.position.x += move.x * 4 * dt;
+          player.position.z += move.z * 4 * dt;
+          player.rotation.y = Math.atan2(move.x, move.z);
+          player.position.x = Math.max(-48.5, Math.min(-31.5, player.position.x));
+          player.position.z = Math.max(-61.5, Math.min(-48.5, player.position.z));
+          walkPhase += dt * 9;
+        }
+        camera.position.set(player.position.x, 2.8, player.position.z + 4.5);
+        camera.lookAt(player.position.x, 1.2, player.position.z);
+        const sw = Math.sin(walkPhase) * 0.55;
+        playerParts.legL.rotation.x = sw;
+        playerParts.legR.rotation.x = -sw;
+        playerParts.armL.rotation.x = -sw * 0.7;
+        playerParts.armR.rotation.x = sw * 0.7;
+      } else if (state.inCar) {
           state.inCar = false;
           player.visible = true;
           player.position.copy(car.position).add(new THREE.Vector3(2.5, 0, 0));
@@ -75,6 +99,18 @@ export function Game() {
           player.visible = false;
         } else if (player.position.distanceTo(jarne.group.position) < 3) {
           setDialogue("Welkom op de campus van Belrose! Pak de auto en rij een rondje — met E stap je in en uit!");
+        } else if (state.inside) {
+          if (player.position.distanceTo(DOOR_IN) < 2.5) {
+            state.inside = false;
+            mansion.visible = true;
+            interior.visible = false;
+            player.position.copy(DOOR_OUT);
+          }
+        } else if (player.position.distanceTo(DOOR_OUT) < 3) {
+          state.inside = true;
+          mansion.visible = false;
+          interior.visible = true;
+          player.position.set(-40, 0, -50);
         }
       }
     };
@@ -227,7 +263,7 @@ export function Game() {
       <div className="absolute left-3 top-3 rounded bg-black/60 p-3 text-sm text-white">
         <div className="font-semibold">Campus Ride — Belrose</div>
         <div>WASD/ pijltjes: bewegen {inCar ? "(rijden)" : ""} · Shift: sprint</div>
-        <div>E: {inCar ? "uit auto stappen" : "auto instappen / praten"}</div>
+        <div>E: {inCar ? "uit auto stappen" : "auto instappen / praten / deur"}</div>
         <div>Spatie: handrem</div>
       </div>
       <a

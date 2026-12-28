@@ -16,7 +16,10 @@ export const col = (cx: number, cz: number, w: number, d: number) => {
   colliders.push({ minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2 });
 };
 
-export function buildWorld(scene: THREE.Scene): void {
+export function buildWorld(scene: THREE.Scene): { mansion: THREE.Group; interior: THREE.Group } {
+  const mansion = buildMansion(scene);
+  const interior = buildInterior(scene);
+  interior.visible = false;
   scene.background = new THREE.Color(0x9ec8e8);
   scene.fog = new THREE.Fog(0xaecbe0, 100, 300);
 
@@ -76,7 +79,6 @@ export function buildWorld(scene: THREE.Scene): void {
   path(-65, -35, 7, 45, -0.5);
   path(-40, -75, 50, 7);
 
-  buildMansion(scene);
   buildGardens(scene);
 
   const drive = new THREE.Mesh(
@@ -189,7 +191,7 @@ export function buildWorld(scene: THREE.Scene): void {
 
   const lampMat = new THREE.MeshStandardMaterial({ color: 0x22242a });
   const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfff2b0, emissive: 0xffe9a0, emissiveIntensity: 0.9 });
-  for (const [x, z] of [[-9, -40], [9, -20], [-9, 40], [9, 60], [50, 10], [-60, 10]] as const) {
+  for (const [x, z] of [[-9, -40], [9, -20], [-9, 40], [9, 60], [50, 10], [-60, 10], [-40, -48], [-40, -12], [-16, -35], [28, -38], [62, 42], [-80, 62], [0, WORLD_SIZE / 2 - 14], [40, WORLD_SIZE / 2 - 14]] as const) {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 6.5), lampMat);
     pole.position.set(x, 3.25, z);
     pole.castShadow = true;
@@ -198,9 +200,10 @@ export function buildWorld(scene: THREE.Scene): void {
     bulb.position.set(x, 6.6, z);
     scene.add(bulb);
   }
+  return { mansion, interior };
 }
 
-function buildMansion(scene: THREE.Scene): void {
+function buildMansion(scene: THREE.Scene): THREE.Group {
   const { x, z, w, d, h } = MANSION;
   const g = new THREE.Group();
   const stone = new THREE.MeshStandardMaterial({ map: textures.limestone(), roughness: 0.9 });
@@ -309,6 +312,22 @@ function buildMansion(scene: THREE.Scene): void {
   for (let s = 0; s < 6; s++) {
     addBox(14 - s * 1.4, 0.5, 1.4, porticoX, 0.25 + s * 0.5, porticoZ + 4 + s * 1.1, stone);
   }
+  for (const side of [-1, 1]) {
+    for (let s = 0; s < 6; s++) {
+      addBox(0.5, 0.5 + s * 0.5, 1.4, porticoX + side * (7.2 - s * 0.7), 0.25 + s * 0.5, porticoZ + 4 + s * 1.1, stone);
+    }
+    addBox(0.4, 0.9, 8.5, porticoX + side * 7.2, 1.15, porticoZ + 7.5, stone);
+  }
+  const planterMat = new THREE.MeshStandardMaterial({ map: textures.limestone(), roughness: 0.9 });
+  const flowerMat = new THREE.MeshStandardMaterial({ color: 0xe05a7a, roughness: 1 });
+  for (const side of [-1, 1]) {
+    addBox(1.6, 0.9, 1.6, porticoX + side * 9.5, 0.45, porticoZ + 8.5, planterMat);
+    for (let i = 0; i < 3; i++) {
+      const fl = new THREE.Mesh(new THREE.SphereGeometry(0.35, 6, 5), flowerMat);
+      fl.position.set(porticoX + side * 9.5 + (i - 1) * 0.45, 1.15, porticoZ + 8.5);
+      g.add(fl);
+    }
+  }
 
   addBox(9, 1.6, 3, porticoX, h - 2.2, d / 2 + 1.2, stone);
   for (let i = 0; i < 5; i++) {
@@ -343,6 +362,7 @@ function buildMansion(scene: THREE.Scene): void {
   scene.add(g);
   col(x, z, w + 34, d + 2);
   col(x + porticoX, z + porticoZ, 22, 12);
+  return g;
 }
 
 function buildGardens(scene: THREE.Scene): void {
@@ -418,23 +438,62 @@ function buildGardens(scene: THREE.Scene): void {
   }
 
   const chairCols = [0xe05a3a, 0x3a7ae0, 0xf0c040, 0x3ae08a, 0xe03a8a];
-  for (let i = 0; i < 12; i++) {
-    const chair = new THREE.Group();
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.08, 0.6), new THREE.MeshStandardMaterial({ color: chairCols[i % chairCols.length] }));
-    seat.position.y = 0.45;
-    chair.add(seat);
-    const back = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.7, 0.08), seat.material);
-    back.position.set(0, 0.85, -0.26);
-    chair.add(back);
-    for (const [cx, cz] of [[-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]] as const) {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.45, 0.07), trunkMat);
-      leg.position.set(cx, 0.22, cz);
-      chair.add(leg);
+  const terrace = (cx: number, cz: number, n: number, rot: number) => {
+    const pave = new THREE.Mesh(
+      new THREE.PlaneGeometry(14, 10),
+      new THREE.MeshStandardMaterial({ map: textures.sidewalk(), roughness: 1 }),
+    );
+    pave.rotation.x = -Math.PI / 2;
+    pave.position.set(cx, 0.012, cz);
+    pave.receiveShadow = true;
+    scene.add(pave);
+    for (let i = 0; i < n; i++) {
+      const chair = new THREE.Group();
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.08, 0.6), new THREE.MeshStandardMaterial({ color: chairCols[i % chairCols.length] }));
+      seat.position.y = 0.45;
+      chair.add(seat);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.7, 0.08), seat.material);
+      back.position.set(0, 0.85, -0.26);
+      chair.add(back);
+      for (const [lx, lz] of [[-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]] as const) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.45, 0.07), trunkMat);
+        leg.position.set(lx, 0.22, lz);
+        chair.add(leg);
+      }
+      const a = (i / n) * Math.PI * 2;
+      chair.position.set(cx + Math.cos(a) * 3.2, 0, cz + Math.sin(a) * 2.2);
+      chair.rotation.y = rot + a + Math.PI / 2;
+      scene.add(chair);
+      col(chair.position.x, chair.position.z, 0.7, 0.7);
     }
-    chair.position.set(-30 + Math.random() * 20, 0, -24 + Math.random() * 8);
-    chair.rotation.y = Math.random() * Math.PI;
-    scene.add(chair);
-  }
+    const table = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.07, 14), trunkMat);
+    table.position.set(cx, 0.75, cz);
+    table.castShadow = true;
+    scene.add(table);
+    col(cx, cz, 1.4, 1.4);
+  };
+  terrace(-28, -24, 5, 0);
+  terrace(-52, -24, 5, Math.PI);
+
+  const fenceMat = new THREE.MeshStandardMaterial({ color: 0x2e3238, metalness: 0.6, roughness: 0.5 });
+  const fence = (x1: number, z1: number, x2: number, z2: number) => {
+    const len = Math.hypot(x2 - x1, z2 - z1);
+    const n = Math.floor(len / 3);
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.1, 0.12), fenceMat);
+      post.position.set(x1 + (x2 - x1) * t, 0.55, z1 + (z2 - z1) * t);
+      scene.add(post);
+    }
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.08, 0.08), fenceMat);
+    rail.position.set((x1 + x2) / 2, 1.05, (z1 + z2) / 2);
+    rail.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+    scene.add(rail);
+  };
+  fence(-46, -44, -46, -14);
+  fence(-34, -44, -34, -14);
+  fence(-70, -30, -12, -30);
+  fence(MANSION.x - 30, -26, MANSION.x + 30, -26);
 
   const benchMat = new THREE.MeshStandardMaterial({ color: 0x7a5230, roughness: 1 });
   for (const [x, z, ry] of [[-24, -22, 0], [-56, -26, Math.PI / 2], [30, -40, Math.PI]] as const) {
@@ -544,4 +603,41 @@ function buildExtraBuildings(scene: THREE.Scene, tex: typeof textures): void {
   simpleBuilding(scene, tex, 48, 25, 26, 8, 12, conc, "cafeteria");
   simpleBuilding(scene, tex, -88, 35, 16, 10, 10, brick, "student services");
   simpleBuilding(scene, tex, 70, -35, 14, 7, 10, brick, "garage");
+}
+
+function buildInterior(scene: THREE.Scene): THREE.Group {
+  const g = new THREE.Group();
+  const { x, z } = MANSION;
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(18, 14),
+    new THREE.MeshStandardMaterial({ map: textures.sidewalk(), roughness: 0.4 }),
+  );
+  floor.rotation.x = -Math.PI / 2;
+  g.add(floor);
+  const wallMat = new THREE.MeshStandardMaterial({ map: textures.limestone(), roughness: 0.9 });
+  const mkWall = (w: number, h: number, px: number, pz: number, ry: number) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.4), wallMat);
+    m.position.set(px, h / 2, pz);
+    m.rotation.y = ry;
+    g.add(m);
+  };
+  mkWall(18, 5, 0, -7, 0);
+  mkWall(14, 5, -9, 0, Math.PI / 2);
+  mkWall(14, 5, 9, 0, Math.PI / 2);
+  mkWall(6, 5, -6, 7, 0);
+  mkWall(6, 5, 6, 7, 0);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(18, 14), new THREE.MeshStandardMaterial({ color: 0xf0ead8 }));
+  ceil.rotation.x = Math.PI / 2;
+  ceil.position.y = 5;
+  g.add(ceil);
+  const desk = new THREE.Mesh(new THREE.BoxGeometry(4, 1.1, 1.2), new THREE.MeshStandardMaterial({ color: 0x6b4a2a }));
+  desk.position.set(0, 0.55, -5);
+  g.add(desk);
+  g.add(new THREE.HemisphereLight(0xffffff, 0x888877, 1.4));
+  const lamp = new THREE.PointLight(0xfff2dd, 30, 20);
+  lamp.position.set(0, 4.4, 0);
+  g.add(lamp);
+  g.position.set(x, 0, z);
+  scene.add(g);
+  return g;
 }

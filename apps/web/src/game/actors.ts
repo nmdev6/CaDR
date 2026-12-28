@@ -64,11 +64,24 @@ export function buildHumanoid(cfg: CharacterConfig | NPCConfig): CharacterParts 
     const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.02 * h, 8, 6), pupilMat);
     pupil.position.set(side * 0.09 * h, 0.03 * h, 0.245 * h);
     headG.add(pupil);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.12 * h, 0.025 * h, 0.03 * h), hairMat);
+    brow.position.set(side * 0.09 * h, 0.11 * h, 0.23 * h);
+    headG.add(brow);
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.05 * h, 8, 6), skin);
+    ear.position.set(side * 0.24 * h, 0, 0);
+    ear.scale.set(0.5, 1, 0.8);
+    headG.add(ear);
   }
   const nose = new THREE.Mesh(new THREE.ConeGeometry(0.035 * h, 0.09 * h, 8), skin);
   nose.position.set(0, -0.02 * h, 0.25 * h);
   nose.rotation.x = Math.PI / 2;
   headG.add(nose);
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.12 * h, 0.03 * h, 0.02 * h), new THREE.MeshStandardMaterial({ color: 0x8a4a4a }));
+  mouth.position.set(0, -0.1 * h, 0.235 * h);
+  headG.add(mouth);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.09 * h, 0.11 * h, 0.18 * h), skin);
+  neck.position.y = -0.32 * h;
+  headG.add(neck);
   const style = "hairStyle" in cfg ? cfg.hairStyle : 0;
   const hair = new THREE.Mesh(
     style === 2
@@ -97,6 +110,11 @@ export function buildHumanoid(cfg: CharacterConfig | NPCConfig): CharacterParts 
   const armR = armL.clone();
   armR.position.x = 0.4;
   g.add(armR);
+  for (const arm of [armL, armR]) {
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), skin);
+    hand.position.y = -0.26 * h;
+    arm.add(hand);
+  }
 
   const shoeMat = new THREE.MeshStandardMaterial({ color: isPlayer ? 0x222228 : 0x444444, roughness: 0.6 });
   for (const side of [-1, 1]) {
