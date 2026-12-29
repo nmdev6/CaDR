@@ -188,6 +188,65 @@ export function buildWorld(scene: THREE.Scene): { mansion: THREE.Group; interior
   rail.position.set(0, 0.95, WORLD_SIZE / 2 - 3.2);
   scene.add(rail);
 
+  // ===== marina (Mediterranean coast, ref photos) =====
+  const dockMat = new THREE.MeshStandardMaterial({ color: 0x8a6a45, roughness: 1 });
+  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.8 });
+  const boatHulls = [0xd8d8e0, 0xc23b3b, 0x2a6ab8, 0xe8e4d8, 0x3aa05a];
+  const marinaZ = WORLD_SIZE / 2 + 14;
+  for (let d = 0; d < 3; d++) {
+    const dock = new THREE.Mesh(new THREE.BoxGeometry(3, 0.3, 26), dockMat);
+    dock.position.set(-30 + d * 14, 0.15, marinaZ + 8);
+    scene.add(dock);
+    for (let b = 0; b < 4; b++) {
+      const boat = new THREE.Group();
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.8, 6), new THREE.MeshStandardMaterial({ color: boatHulls[(d + b) % boatHulls.length], roughness: 0.4, metalness: 0.2 }));
+      hull.position.y = 0.4;
+      boat.add(hull);
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 2.4), whiteMat);
+      cab.position.set(0, 1.2, -0.5);
+      boat.add(cab);
+      boat.position.set(-30 + d * 14 + (b % 2 ? 2.6 : -2.6), 0, marinaZ - 4 + b * 6.5);
+      boat.rotation.y = (b % 2 ? 0.15 : -0.15);
+      scene.add(boat);
+    }
+  }
+  // curved white apartment blocks along the coast (Grande Motte style)
+  for (let i = 0; i < 4; i++) {
+    const apt = new THREE.Mesh(new THREE.BoxGeometry(16, 10 + i * 2, 8), whiteMat);
+    apt.position.set(-70 + i * 34, (10 + i * 2) / 2, WORLD_SIZE / 2 + 4);
+    apt.rotation.y = (i - 1.5) * 0.25;
+    apt.castShadow = true;
+    scene.add(apt);
+    for (let f = 0; f < 3 + i; f++) {
+      const bal = new THREE.Mesh(new THREE.BoxGeometry(16.4, 0.5, 1), new THREE.MeshStandardMaterial({ color: 0xd8d4c8 }));
+      bal.position.set(-70 + i * 34, 2 + f * 3, WORLD_SIZE / 2 + 8.2);
+      bal.rotation.y = (i - 1.5) * 0.25;
+      scene.add(bal);
+    }
+  }
+  // mountains at the horizon
+  const mtnMat = new THREE.MeshStandardMaterial({ color: 0x7a86a0, roughness: 1 });
+  for (const [mx, ms] of [[-160, 90], [-60, 120], [50, 100], [150, 80]] as const) {
+    const mtn = new THREE.Mesh(new THREE.ConeGeometry(ms * 0.55, ms, 7), mtnMat);
+    mtn.position.set(mx, ms / 2 - 2, WORLD_SIZE / 2 + 190);
+    scene.add(mtn);
+  }
+  // palm-lined coastal promenade
+  for (let i = 0; i < 8; i++) {
+    const px = -WORLD_SIZE / 2 + 20 + i * 32;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.35, 6.5, 8), new THREE.MeshStandardMaterial({ color: 0x6b4a2a }));
+    trunk.position.set(px, 3.25, WORLD_SIZE / 2 - 6);
+    scene.add(trunk);
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x3f9142, side: THREE.DoubleSide });
+    for (let l = 0; l < 7; l++) {
+      const leaf = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 4, ), leafMat);
+      leaf.geometry.translate(0, 2, 0);
+      leaf.position.set(px, 6.5, WORLD_SIZE / 2 - 6);
+      leaf.rotation.y = (l / 7) * Math.PI * 2;
+      leaf.rotation.x = -0.5;
+      scene.add(leaf);
+    }
+  }
   const rockMat = new THREE.MeshStandardMaterial({ color: 0x8a7a66, roughness: 1 });
   for (let i = 0; i < 10; i++) {
     const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(2 + Math.random() * 3, 0), rockMat);
@@ -463,18 +522,6 @@ function buildGardens(scene: THREE.Scene): void {
     col(x, z, w, d);
   }
 
-  const flowerCols = [0xe05a7a, 0xf0c040, 0x9a6ae0, 0xf0f0f0, 0xe07a3a];
-  for (let i = 0; i < 30; i++) {
-    const x = -70 + Math.random() * 60;
-    const z = -45 + Math.random() * 35;
-    if (Math.abs(x - -40) < 26 && Math.abs(z - -30) < 12) continue;
-    const f = new THREE.Mesh(
-      new THREE.SphereGeometry(0.25 + Math.random() * 0.2, 6, 5),
-      new THREE.MeshStandardMaterial({ color: flowerCols[i % flowerCols.length], roughness: 1 }),
-    );
-    f.position.set(x, 0.25, z);
-    scene.add(f);
-  }
 
   for (let i = 0; i < 16; i++) {
     const bush = new THREE.Mesh(new THREE.SphereGeometry(0.9 + Math.random() * 0.6, 8, 6), bushMat);
