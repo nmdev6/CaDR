@@ -1,0 +1,1 @@
+import{k as e,n,t}from"./CreatePage-PQZak-Cx.js";var r=e(),i=n();r.createRoot(document.getElementById(`root`)).render(i.jsx(t,{}));
