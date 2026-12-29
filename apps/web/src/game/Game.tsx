@@ -112,6 +112,14 @@ export function Game() {
 
     const keys = new Set<string>();
     const state = { inCar: false, speed: 0, inside: false, sitting: false, floor: 0 };
+    const enterBuilding = () => {
+      state.inside = true;
+      state.floor = 0;
+      mansion.visible = false;
+      exterior.visible = false;
+      interior.group.visible = true;
+      player.position.set(-17, 0, -55);
+    };
     const DOOR_OUT = new THREE.Vector3(-40, 0, -45.5);
     const DOOR_IN = new THREE.Vector3(-40, 0, -47.5);
     const STAIR = { minX: -48, maxX: -32, minZ: -38.5, maxZ: -28.8, top: 2.5 };
@@ -129,14 +137,6 @@ export function Game() {
       if (e.repeat) return;
       keys.add(e.code);
       if (e.code === "KeyT") setShowTable((v) => !v);
-      const enterBuilding = () => {
-        state.inside = true;
-        state.floor = 0;
-        mansion.visible = false;
-        exterior.visible = false;
-        interior.group.visible = true;
-        player.position.set(-17, 0, -55);
-      };
       if (e.code === "KeyE") {
         if (state.sitting) {
           state.sitting = false;

@@ -72,10 +72,10 @@ export function buildInterior(scene: THREE.Scene, origin: { x: number; z: number
   corridorWall(-2, 0, 45, [9, 25, 39]);   // north rooms: 101, 102, AULA 1
   corridorWall(2, 0, 45, [9, 25, 39]);     // south rooms: 103, AULA 2, BIB
   // rooms
-  room(2, -18, 16, -2, "S", 0.4, "S");
+  room(2, -18, 16, -2, "S", 0.5, "S");
   room(18, -18, 32, -2, "S", 0.5, "S");
   room(34, -18, 44, -2, "S", 0.5, "S");
-  room(2, 2, 16, 18, "N", 0.4, "N");
+  room(2, 2, 16, 18, "N", 0.5, "N");
   room(18, 2, 32, 18, "N", 0.5, "N");
   room(34, 2, 44, 18, "N", 0.5, "N");
   // corridor outer ends
