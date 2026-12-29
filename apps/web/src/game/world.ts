@@ -391,7 +391,8 @@ function buildMansion(scene: THREE.Scene): THREE.Group {
 
   g.position.set(x, 0, z);
   scene.add(g);
-  col(x - 13, z, w - 10, d);   // main block with doorway gap (x -43..-37 world)
+  col(-53, z, 20, d);  // main block left of doorway
+  col(-27, z, 20, d);  // main block right of doorway (gap x -43..-37)
   col(x - w / 2 - 8, z, 16, d + 2);
   col(x + w / 2 + 8, z, 16, d + 2);
   for (let i = 0; i < 6; i++) col(x - 12.5 + i * 5, z + porticoZ, 1.1, 1.1);
