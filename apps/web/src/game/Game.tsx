@@ -91,7 +91,7 @@ export function Game() {
     scene.add(player);
 
     const car = buildCar(cfg.car);
-    car.position.set(-46, 0, -25);
+    car.position.set(-49, 0, -25);
     car.rotation.y = Math.PI / 2;
     scene.add(car);
 
@@ -140,6 +140,17 @@ export function Game() {
           player.visible = true;
           player.position.copy(car.position).add(new THREE.Vector3(2.5, 0, 0));
           player.rotation.y = car.rotation.y;
+        } else if (
+          !state.inside &&
+          player.position.x > -54 && player.position.x < -26 &&
+          player.position.z > -48 && player.position.z < -27
+        ) {
+          state.inside = true;
+          mansion.visible = false;
+          exterior.visible = false;
+          interior.group.visible = true;
+          player.position.set(-17, 0, -55);
+          state.floor = 0;
         } else if (player.position.distanceTo(car.position) < 4) {
           state.inCar = true;
           player.visible = false;
@@ -162,16 +173,6 @@ export function Game() {
             player.position.y = STAIR.top;
             state.floor = 0;
           }
-        } else if (
-          player.position.x > -54 && player.position.x < -26 &&
-          player.position.z > -48 && player.position.z < -27
-        ) {
-          state.inside = true;
-          mansion.visible = false;
-          exterior.visible = false;
-          interior.group.visible = true;
-          player.position.set(-17, 0, -55);
-          state.floor = 0;
         }
       }
     };
