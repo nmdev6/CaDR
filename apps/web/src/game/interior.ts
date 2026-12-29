@@ -228,8 +228,6 @@ export function buildInterior(scene: THREE.Scene, origin: { x: number; z: number
       chairMesh(tx + Math.cos(a) * 2, 8 + Math.sin(a) * 2, a + Math.PI / 2);
     }
   }
-  roomSign("CAFETERIA", 69, 2.05, Math.PI, "#8a5a00");
-  roomSign("104", 69, -1.95, 0, "#1d4ed8");
   // computer lab: rows of PCs
   const pcMat = new THREE.MeshStandardMaterial({ color: 0x222228, roughness: 0.5 });
   for (let i = 0; i < 6; i++) {
@@ -272,6 +270,8 @@ export function buildInterior(scene: THREE.Scene, origin: { x: number; z: number
   roomSign("103", 9, 2.05, Math.PI, "#1d4ed8");
   roomSign("AULA 2", 25, 2.05, Math.PI, "#7a1d1d");
   roomSign("BIB", 39, 2.05, Math.PI, "#1d5a2a");
+  roomSign("CAFETERIA", 69, 2.05, Math.PI, "#8a5a00");
+  roomSign("104", 69, -1.95, 0, "#1d4ed8");
   const lockerMat = new THREE.MeshStandardMaterial({ color: 0x3a6a9a, roughness: 0.6, metalness: 0.3 });
   for (let i = 0; i < 6; i++) {
     const lk = new THREE.Mesh(new THREE.BoxGeometry(0.7, 2, 0.5), lockerMat);
