@@ -325,8 +325,16 @@ function buildMansion(scene: THREE.Scene): THREE.Group {
     g.add(b);
   }
   addBox(9, 0.18, 0.3, 0, h - 0.55, d / 2 + 2.6, frameMat);
-  // doors + visible doorway frame (jambs + lintel)
-  addBox(5, 6.5, 0.6, 0, 3.25, d / 2 + 0.15, doorMat);
+  // open doorway: dark opening + swung-open door leaves
+  const recess = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 6.2), new THREE.MeshStandardMaterial({ color: 0x0c0a08, roughness: 1 }));
+  recess.position.set(0, 3.1, d / 2 + 0.12);
+  g.add(recess);
+  for (const side of [-1, 1]) {
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(2.3, 6.2, 0.18), doorMat);
+    leaf.position.set(side * 3.4, 3.1, d / 2 + 1.1);
+    leaf.rotation.y = side * 1.1;
+    g.add(leaf);
+  }
   addBox(0.9, 7, 1.1, -2.95, 3.5, d / 2 + 0.35, stone);
   addBox(0.9, 7, 1.1, 2.95, 3.5, d / 2 + 0.35, stone);
   addBox(6.8, 0.9, 1.1, 0, 7.1, d / 2 + 0.35, stone);
@@ -497,8 +505,6 @@ function buildGardens(scene: THREE.Scene): void {
     scene.add(table);
     col(cx, cz, 1.4, 1.4);
   };
-  terrace(-28, -24, 5, 0);
-  terrace(-52, -24, 5, Math.PI);
 
   const fenceMat = new THREE.MeshStandardMaterial({ color: 0x2e3238, metalness: 0.6, roughness: 0.5 });
   const fence = (x1: number, z1: number, x2: number, z2: number) => {

@@ -129,6 +129,14 @@ export function Game() {
       if (e.repeat) return;
       keys.add(e.code);
       if (e.code === "KeyT") setShowTable((v) => !v);
+      const enterBuilding = () => {
+        state.inside = true;
+        state.floor = 0;
+        mansion.visible = false;
+        exterior.visible = false;
+        interior.group.visible = true;
+        player.position.set(-17, 0, -55);
+      };
       if (e.code === "KeyE") {
         if (state.sitting) {
           state.sitting = false;
@@ -145,12 +153,7 @@ export function Game() {
           player.position.x > -54 && player.position.x < -26 &&
           player.position.z > -48 && player.position.z < -27
         ) {
-          state.inside = true;
-          mansion.visible = false;
-          exterior.visible = false;
-          interior.group.visible = true;
-          player.position.set(-17, 0, -55);
-          state.floor = 0;
+          enterBuilding();
         } else if (player.position.distanceTo(car.position) < 4) {
           state.inCar = true;
           player.visible = false;
@@ -354,6 +357,7 @@ export function Game() {
         } else {
           player.position.y = 0;
         }
+        if (Math.abs(player.position.x + 40) < 3 && player.position.z < -44.2) enterBuilding();
         placeCamera(player.position, 1.5, colliders);
         player.visible = cam.dist > 0.4;
         setInCar(false);
