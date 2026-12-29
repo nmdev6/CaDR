@@ -45,6 +45,7 @@ export function Game() {
   const [inCar, setInCar] = useState(false);
   const [hud, setHud] = useState({ time: "08:00", lecture: "" });
   const [showTable, setShowTable] = useState(false);
+  const [nearDoor, setNearDoor] = useState(false);
   const [gameState, setGameState] = useState<"playing" | "paused" | "settings" | "controls" | "character" | "mainmenu">("playing");
   const [settings, setSettings] = useState<Settings>(() => loadSettings());
   const gameStateRef = useRef(gameState);
@@ -325,6 +326,7 @@ export function Game() {
         }
         const px = player.position.x;
         const pz = player.position.z;
+        setNearDoor(px > -54 && px < -26 && pz > -48 && pz < -27);
         if (px > -54 && px < -26 && pz > -47.6 && pz < -37.6) {
           player.position.y = STAIR.top; // on the entrance platform
         } else if (px > STAIR.minX && px < STAIR.maxX && pz > STAIR.minZ && pz < STAIR.maxZ) {
@@ -437,6 +439,11 @@ export function Game() {
         <div>E: auto / praten / deur / <b>zitten</b> · T: rooster</div>
         <div>Klik: muis vastpakken (Esc = los) · Sleep: draaien · Scroll: zoom</div>
       </div>
+      {nearDoor && !inCar && (
+        <div className="absolute bottom-24 left-1/2 -translate-x-1/2 rounded-lg bg-amber-400 px-4 py-2 font-semibold text-black shadow-lg">
+          Druk E om Belrose University binnen te gaan
+        </div>
+      )}
       <div className="absolute right-3 top-3 rounded bg-black/60 px-3 py-2 text-right text-sm text-white">
         <div className="font-mono text-lg">{hud.time}</div>
         <div className="text-amber-300">{hud.lecture}</div>

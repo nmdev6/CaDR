@@ -325,8 +325,11 @@ function buildMansion(scene: THREE.Scene): THREE.Group {
     g.add(b);
   }
   addBox(9, 0.18, 0.3, 0, h - 0.55, d / 2 + 2.6, frameMat);
-  // doors
+  // doors + visible doorway frame (jambs + lintel)
   addBox(5, 6.5, 0.6, 0, 3.25, d / 2 + 0.15, doorMat);
+  addBox(0.9, 7, 1.1, -2.95, 3.5, d / 2 + 0.35, stone);
+  addBox(0.9, 7, 1.1, 2.95, 3.5, d / 2 + 0.35, stone);
+  addBox(6.8, 0.9, 1.1, 0, 7.1, d / 2 + 0.35, stone);
   addBox(2.2, 4.5, 0.6, -4.5, 2.25, d / 2 + 0.15, doorMat);
   addBox(2.2, 4.5, 0.6, 4.5, 2.25, d / 2 + 0.15, doorMat);
   // lanterns
