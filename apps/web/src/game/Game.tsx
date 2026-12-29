@@ -283,7 +283,7 @@ export function Game() {
           player.position.x += move.x * 4 * dt;
           player.position.z += move.z * 4 * dt;
           player.rotation.y = Math.atan2(move.x, move.z);
-          player.position.x = Math.max(-84, Math.min(20, player.position.x));
+          player.position.x = Math.max(-84, Math.min(35, player.position.x));
           player.position.z = Math.max(-74, Math.min(-36, player.position.z));
           resolveCollision(player.position, 0.5, interior.intColliders);
           walkPhase += dt * 9;
@@ -395,7 +395,7 @@ export function Game() {
           dir.y = 0;
           dir.normalize();
           g.position.addScaledVector(dir, w.speed * dt);
-          g.position.x = Math.max(-84, Math.min(20, g.position.x));
+          g.position.x = Math.max(-84, Math.min(35, g.position.x));
           g.position.z = Math.max(-74, Math.min(-36, g.position.z));
           resolveCollision(g.position, 0.5, interior.intColliders);
           g.rotation.y = Math.atan2(dir.x, dir.z);

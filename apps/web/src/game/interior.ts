@@ -25,11 +25,13 @@ export function buildInterior(scene: THREE.Scene, origin: { x: number; z: number
   const woodMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2a, roughness: 0.8 });
   const H = 4.5;
 
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(90, 40), floorMat);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(136, 40), floorMat);
+  floor.position.x = 14;
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = 0.04; // avoid z-fighting with the outside ground plane
   g.add(floor);
-  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(90, 40), new THREE.MeshStandardMaterial({ color: 0xf0ead8 }));
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(136, 40), new THREE.MeshStandardMaterial({ color: 0xf0ead8 }));
+  ceil.position.x = 14;
   ceil.rotation.x = Math.PI / 2;
   ceil.position.y = H;
   g.add(ceil);
@@ -206,11 +208,28 @@ export function buildInterior(scene: THREE.Scene, origin: { x: number; z: number
   }
 
   // east wing: corridor to x=60, computer lab + study room
-  corridorWall(-2, 45, 60, [53]);
-  corridorWall(2, 45, 60, [53]);
+  corridorWall(-2, 45, 76, [53, 69]);
+  corridorWall(2, 45, 76, [53, 69]);
   room(46, -18, 60, -2, "S", 0.5, "S");
   room(46, 2, 60, 18, "N", 0.5, "N");
-  wallSeg(60, 0, 0.4, 40);
+  room(62, -18, 76, -2, "S", 0.5, "S");
+  room(62, 2, 76, 18, "N", 0.5, "N");
+  wallSeg(76, 0, 0.4, 40);
+  // cafeteria (south-east): counter + tables
+  desk(66, 15.5); desk(71, 15.5);
+  for (let i = 0; i < 3; i++) {
+    const tx = 65 + i * 4;
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.08, 14), woodMat);
+    t.position.set(tx, 0.75, 8);
+    g.add(t);
+    icol(tx, 8, 2.2, 2.2);
+    for (let c = 0; c < 3; c++) {
+      const a = (c / 3) * Math.PI * 2;
+      chairMesh(tx + Math.cos(a) * 2, 8 + Math.sin(a) * 2, a + Math.PI / 2);
+    }
+  }
+  roomSign("CAFETERIA", 69, 2.05, Math.PI, "#8a5a00");
+  roomSign("104", 69, -1.95, 0, "#1d4ed8");
   // computer lab: rows of PCs
   const pcMat = new THREE.MeshStandardMaterial({ color: 0x222228, roughness: 0.5 });
   for (let i = 0; i < 6; i++) {
