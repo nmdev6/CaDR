@@ -21,54 +21,64 @@ export function buildInterior(scene: THREE.Scene, origin: { x: number; z: number
     });
 
   const wallMat = new THREE.MeshStandardMaterial({ map: textures.limestone(), roughness: 0.9 });
-  const floorMat = new THREE.MeshStandardMaterial({ map: textures.sidewalk(), roughness: 0.35 });
+  const floorMat = new THREE.MeshStandardMaterial({ map: textures.sidewalk(), roughness: 0.3 });
   const woodMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2a, roughness: 0.8 });
+  const H = 4.5;
 
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(62, 36), floorMat);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(90, 40), floorMat);
   floor.rotation.x = -Math.PI / 2;
+  floor.position.y = 0.04; // avoid z-fighting with the outside ground plane
   g.add(floor);
-  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(62, 36), new THREE.MeshStandardMaterial({ color: 0xf0ead8 }));
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(90, 40), new THREE.MeshStandardMaterial({ color: 0xf0ead8 }));
   ceil.rotation.x = Math.PI / 2;
-  ceil.position.y = 4.5;
+  ceil.position.y = H;
   g.add(ceil);
 
-  const H = 4.5;
-  const wall = (cx: number, cz: number, w: number, d = 0.4) => {
+  const wallSeg = (cx: number, cz: number, w: number, d = 0.4) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, H, d), wallMat);
     m.position.set(cx, H / 2, cz);
     g.add(m);
     icol(cx, cz, w, d);
   };
-  // layout: hall x -30..-4 z -8..8 | corridor x -4..30 z -2..2
-  // classA x 0..14 z -16..-2 | classB x 16..30 z -16..-2 | classC x 0..14 z 2..16 | auditorium x 16..30 z 2..16
-  wall(0, -18, 62);            // north outer
-  wall(-31, 0, 0.4, 36);        // west outer
-  wall(31, 0, 0.4, 36);         // east outer
-  wall(0, 18, 62);             // south outer
-  wall(-4, -5, 0.4, 6);        // hall east wall north part (gap z -2..2 = corridor door)
-  wall(-4, 5, 0.4, 6);         // hall east wall south part
-  wall(-17, -8, 26, 0.4);      // hall north wall
-  wall(-17, 8, 26, 0.4);       // hall south wall
-  wall(7, -2, 14);              // classA/classB divider north (door gaps at x 6..8 and 22..24 handled by splitting)
-  wall(15, -2, 2);              // filler
-  wall(7, 2, 14);               // corridor south wall classC side (gap x 6..8)
-  wall(23, 2, 2);
-  wall(15, 2, 2);
-  wall(23, -2, 2);
-  // class room side walls
-  wall(0, -9, 0.4, 14);        // classA west
-  wall(14, -9, 0.4, 14);       // classA east
-  wall(16, -9, 0.4, 14);       // classB west
-  wall(30, -9, 0.4, 14);       // classB east (=outer, already) skip
-  wall(0, 9, 0.4, 14);         // classC west
-  wall(14, 9, 0.4, 14);        // classC east / auditorium west
-  // fix: walls with door gaps — rebuild key walls as segments instead
-  // (simplification: gaps left where door segments omitted)
+  // room builder: 4 walls, 2m door gap on the given side
+  const room = (x0: number, z0: number, x1: number, z1: number, doorSide: "N" | "S" | "W" | "E", doorAt = 0.5) => {
+    const gapC = doorSide === "N" || doorSide === "S" ? x0 + (x1 - x0) * doorAt : z0 + (z1 - z0) * doorAt;
+    const mkH = (z: number, a: number, b: number) => { if (b - a > 0.1) wallSeg((a + b) / 2, z, b - a, 0.4); };
+    const mkV = (x: number, a: number, b: number) => { if (b - a > 0.1) wallSeg(x, (a + b) / 2, 0.4, b - a); };
+    if (doorSide === "N") { mkH(z0, x0, gapC - 1); mkH(z0, gapC + 1, x1); } else mkH(z0, x0, x1);
+    if (doorSide === "S") { mkH(z1, x0, gapC - 1); mkH(z1, gapC + 1, x1); } else mkH(z1, x0, x1);
+    if (doorSide === "W") { mkV(x0, z0, gapC - 1); mkV(x0, gapC + 1, z1); } else mkV(x0, z0, z1);
+    if (doorSide === "E") { mkV(x1, z0, gapC - 1); mkV(x1, gapC + 1, z1); } else mkV(x1, z0, z1);
+  };
 
-  const desk = (cx: number, cz: number, ry = 0) => {
+  // layout
+  // entrance hall: x -25..0, z -8..8, door south at x 0
+  // corridor: x 0..45, z -2..2
+  // north: classA 2..16/-18..-2, classB 18..32/-18..-2, lecture1 34..44/-18..-2
+  // south: classC 2..16/2..18, lecture2 18..32/2..18, library 34..44/2..18
+  wallSeg(-12.5, -8, 25);          // hall north
+  wallSeg(-25, 0, 0.4, 16);         // hall west
+  wallSeg(-12.5, 8, 26);           // hall south (door to outside handled by zone; keep solid, E teleports)
+  wallSeg(-25, -8, 0.4, 0); void 0;
+  // corridor walls
+  wallSeg(22.5, -2, 45);           // corridor north wall with room doors below
+  wallSeg(22.5, 2, 45);            // corridor south wall
+  // rooms
+  room(2, -18, 16, -2, "S", 0.4);
+  room(18, -18, 32, -2, "S", 0.5);
+  room(34, -18, 44, -2, "S", 0.5);
+  room(2, 2, 16, 18, "N", 0.4);
+  room(18, 2, 32, 18, "N", 0.5);
+  room(34, 2, 44, 18, "N", 0.5);
+  // corridor outer ends
+  wallSeg(45, 0, 0.4, 4);
+  // hall east wall with gap to corridor
+  wallSeg(0, -5, 0.4, 6);
+  wallSeg(0, 5, 0.4, 6);
+
+  const desk = (cx: number, cz: number) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 0.8), woodMat);
     m.position.set(cx, 0.45, cz);
-    m.rotation.y = ry;
     m.castShadow = true;
     g.add(m);
     icol(cx, cz, 1.8, 1);
@@ -94,61 +104,96 @@ export function buildInterior(scene: THREE.Scene, origin: { x: number; z: number
     b.rotation.y = ry;
     g.add(b);
   };
-  const screen = (cx: number, cz: number, ry = 0, big = false) => {
+  const screen = (cx: number, cz: number, big = false) => {
     const s = new THREE.Mesh(
-      new THREE.PlaneGeometry(big ? 8 : 3, big ? 4 : 1.8),
+      new THREE.PlaneGeometry(big ? 7 : 3, big ? 3.5 : 1.8),
       new THREE.MeshStandardMaterial({ color: 0x0a0a12, emissive: 0x2a3f66, emissiveIntensity: 0.7 }),
     );
     s.position.set(cx, big ? 3 : 2.6, cz);
-    s.rotation.y = ry;
     g.add(s);
   };
+  const classroom = (x0: number, z0: number) => {
+    const cx = (x0 + x0 + 14) / 2;
+    board(cx, z0 + 0.2);
+    screen(cx, z0 + 0.25);
+    desk(cx, z0 + 2.4);
+    for (let i = 0; i < 6; i++) {
+      const dx = x0 + 3 + (i % 3) * 3.6;
+      const dz = z0 + 5 + Math.floor(i / 3) * 3.2;
+      desk(dx, dz);
+      chairMesh(dx, dz + 0.95, 0);
+    }
+  };
+  classroom(2, -18);
+  classroom(18, -18);
+  classroom(2, 2);
 
-  // reception hall
-  desk(-14, -4);
-  desk(-14, 3);
-  screen(-3.8, 0, -Math.PI / 2);
-  board(-29.8, 0, Math.PI / 2);
+  // lecture halls: tiered wooden rows (ref image 1)
+  const hall = (x0: number, z0: number) => {
+    const cx = x0 + 5;
+    const seatMat = new THREE.MeshStandardMaterial({ color: 0x8a5a2a, roughness: 0.7 });
+    const backMat = new THREE.MeshStandardMaterial({ color: 0x4a2f18, roughness: 0.8 });
+    for (let r = 0; r < 6; r++) {
+      const row = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.45, 1), seatMat);
+      row.position.set(cx, 0.25 + r * 0.5, z0 + 4 + r * 1.5);
+      g.add(row);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.8, 0.2), backMat);
+      back.position.set(cx, 0.7 + r * 0.5, z0 + 4.4 + r * 1.5);
+      g.add(back);
+      icol(cx, z0 + 4 + r * 1.5, 8.5, 1.2);
+    }
+    desk(cx, z0 + 14.5);
+    screen(cx, z0 + 0.25, true);
+  };
+  hall(34, -18);
+  hall(18, 2);
+
+  // library: shelves
+  const shelfMat = new THREE.MeshStandardMaterial({ color: 0x5a3a20, roughness: 0.9 });
+  for (let i = 0; i < 4; i++) {
+    const sh = new THREE.Mesh(new THREE.BoxGeometry(7, 2.6, 0.6), shelfMat);
+    sh.position.set(36.5 + i * 2.2, 1.3, 12);
+    g.add(sh);
+    icol(36.5 + i * 2.2, 12, 7, 0.8);
+  }
+
+  // entrance hall furniture
+  desk(-12, -4);
+  desk(-12, 3);
+  screen(-24.8, 0, );
   const sofaMat = new THREE.MeshStandardMaterial({ color: 0x8b5cf6, roughness: 1 });
-  for (const [sx, sz] of [[-24, 6], [-20, 6]] as const) {
+  for (const [sx, sz] of [[-20, 6], [-16, 6]] as const) {
     const sofa = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.7, 0.9), sofaMat);
     sofa.position.set(sx, 0.35, sz);
     g.add(sofa);
     icol(sx, sz, 2.6, 1);
   }
-
-  // classrooms A, B, C
-  const classroom = (x0: number, z0: number, name: string) => {
-    board(x0 + 7, z0 + 0.2, 0);
-    screen(x0 + 7, z0 + 0.25, 0);
-    desk(x0 + 7, z0 + 2.2);
-    for (let i = 0; i < 6; i++) {
-      const dx = x0 + 3 + (i % 3) * 3.4;
-      const dz = z0 + 5 + Math.floor(i / 3) * 3.2;
-      desk(dx, dz);
-      chairMesh(dx, dz + 0.95, 0);
-    }
-    void name;
-  };
-  classroom(0, -16, "A");
-  classroom(16, -16, "B");
-  classroom(0, 2, "C");
-
-  // auditorium: tiered rows + podium + big screen
-  const seatMat = new THREE.MeshStandardMaterial({ color: 0x35507a, roughness: 0.9 });
-  for (let r = 0; r < 5; r++) {
-    const row = new THREE.Mesh(new THREE.BoxGeometry(12, 0.5, 1.2), r % 2 ? seatMat : woodMat);
-    row.position.set(23, 0.25 + r * 0.55, 4 + r * 1.6);
-    g.add(row);
-    icol(23, 4 + r * 1.6, 12, 1.2);
+  // corridor gallery: columns + benches + posters (ref images 2/3)
+  const colMat = new THREE.MeshStandardMaterial({ map: textures.limestone(), roughness: 0.8 });
+  for (let i = 0; i < 6; i++) {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, H, 10), colMat);
+    col.position.set(6 + i * 7, H / 2, i % 2 ? -1.2 : 1.2);
+    g.add(col);
+    icol(6 + i * 7, i % 2 ? -1.2 : 1.2, 0.9, 0.9);
   }
-  desk(23, 14.5);
-  screen(23, 2.3, 0, true);
+  const benchMat = new THREE.MeshStandardMaterial({ color: 0x4a3220, roughness: 0.9 });
+  for (let i = 0; i < 4; i++) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.5, 0.7), benchMat);
+    b.position.set(10 + i * 9, 0.25, i % 2 ? 1.6 : -1.6);
+    g.add(b);
+    icol(10 + i * 9, i % 2 ? 1.6 : -1.6, 2.4, 0.9);
+  }
+  const posterMat = new THREE.MeshStandardMaterial({ color: 0xc23b3b, roughness: 0.9 });
+  for (let i = 0; i < 5; i++) {
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.6), i % 2 ? posterMat : new THREE.MeshStandardMaterial({ color: 0x2a4a7a }));
+    p.position.set(4 + i * 8, 2.4, -1.95);
+    g.add(p);
+  }
 
-  g.add(new THREE.HemisphereLight(0xffffff, 0x999988, 1.5));
-  for (const [lx, lz] of [[-17, 0], [7, 0], [13, -9], [23, -9], [7, 9], [23, 9]] as const) {
-    const lamp = new THREE.PointLight(0xfff2dd, 25, 18);
-    lamp.position.set(lx, 4.1, lz);
+  g.add(new THREE.HemisphereLight(0xffffff, 0x999988, 1.6));
+  for (const [lx, lz] of [[-12, 0], [10, 0], [24, 0], [38, 0], [9, -10], [25, -10], [39, -10], [9, 10], [25, 10], [39, 10]] as const) {
+    const lamp = new THREE.PointLight(0xfff2dd, 25, 16);
+    lamp.position.set(lx, H - 0.4, lz);
     g.add(lamp);
   }
 
@@ -157,7 +202,7 @@ export function buildInterior(scene: THREE.Scene, origin: { x: number; z: number
   return {
     group: g,
     chairs,
-    professorSpot: new THREE.Vector3(origin.x + 23, 0, origin.z + 3.5),
+    professorSpot: new THREE.Vector3(origin.x + 39, 0, origin.z - 14),
     intColliders,
   };
 }

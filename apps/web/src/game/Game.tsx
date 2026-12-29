@@ -21,6 +21,7 @@ const NPC_SPOTS: [number, number][] = [
   [50, 40], [-90, -60], [70, -10], [20, 70], [-30, 80], [60, 70],
   [-70, 50], [0, -70], [10, -80], [-20, -90], [40, 10], [-50, 10],
   [-60, 90], [80, 30], [90, -20], [-100, 10], [15, 90], [-45, 55],
+  [-100, 40], [45, -60], [-15, 60], [65, 55], [0, -95], [-60, -85],
 ];
 
 const LECTURES = [
@@ -46,6 +47,7 @@ export function Game() {
   const [hud, setHud] = useState({ time: "08:00", lecture: "" });
   const [showTable, setShowTable] = useState(false);
   const [nearDoor, setNearDoor] = useState(false);
+  const [nearExit, setNearExit] = useState(false);
   const [gameState, setGameState] = useState<"playing" | "paused" | "settings" | "controls" | "character" | "mainmenu">("playing");
   const [settings, setSettings] = useState<Settings>(() => loadSettings());
   const gameStateRef = useRef(gameState);
@@ -277,11 +279,12 @@ export function Game() {
           player.position.x += move.x * 4 * dt;
           player.position.z += move.z * 4 * dt;
           player.rotation.y = Math.atan2(move.x, move.z);
-          player.position.x = Math.max(-70, Math.min(-9, player.position.x));
-          player.position.z = Math.max(-73, Math.min(-37, player.position.z));
+          player.position.x = Math.max(-84, Math.min(4, player.position.x));
+          player.position.z = Math.max(-74, Math.min(-36, player.position.z));
           resolveCollision(player.position, 0.5, interior.intColliders);
           walkPhase += dt * 9;
         }
+        setNearExit(player.position.distanceTo(DOOR_IN) < 2.5);
         placeCamera(player.position, state.sitting ? 1.1 : 1.4, interior.intColliders);
         player.visible = cam.dist > 0.4;
         if (!state.sitting) {
@@ -385,8 +388,9 @@ export function Game() {
           clampWorld(g.position);
           resolveCollision(g.position, 0.5, colliders);
         } else {
-          g.position.x = Math.max(-70, Math.min(-9, g.position.x));
-          g.position.z = Math.max(-73, Math.min(-37, g.position.z));
+          g.position.x = Math.max(-84, Math.min(4, g.position.x));
+          g.position.z = Math.max(-74, Math.min(-36, g.position.z));
+          resolveCollision(g.position, 0.5, interior.intColliders);
         }
         g.rotation.y = Math.atan2(dir.x, dir.z);
         const ph = (t * 6 + g.position.x) % (Math.PI * 2);
@@ -439,6 +443,11 @@ export function Game() {
         <div>E: auto / praten / deur / <b>zitten</b> · T: rooster</div>
         <div>Klik: muis vastpakken (Esc = los) · Sleep: draaien · Scroll: zoom</div>
       </div>
+      {nearExit && (
+        <div className="absolute bottom-24 left-1/2 -translate-x-1/2 rounded-lg bg-amber-400 px-4 py-2 font-semibold text-black shadow-lg">
+          Druk E om Belrose University te verlaten
+        </div>
+      )}
       {nearDoor && !inCar && (
         <div className="absolute bottom-24 left-1/2 -translate-x-1/2 rounded-lg bg-amber-400 px-4 py-2 font-semibold text-black shadow-lg">
           Druk E om Belrose University binnen te gaan
