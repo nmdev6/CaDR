@@ -1,0 +1,1 @@
+import{A as e,n,t}from"./CreatePage-6Bo22oRx.js";var r=e(),i=n();r.createRoot(document.getElementById(`root`)).render(i.jsx(t,{}));
