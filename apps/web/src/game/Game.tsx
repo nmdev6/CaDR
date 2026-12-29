@@ -105,13 +105,13 @@ export function Game() {
       const parts = buildHumanoid(isProf ? profCfg : randomNPC());
       parts.group.position.set(x, 0, z);
       scene.add(parts.group);
-      return { parts, target: new THREE.Vector3(x, 0, z), speed: isProf ? 1 : 1.2 + Math.random() * 1.4, idle: Math.random() * 3, home: new THREE.Vector3(x, 0, z), isProfessor: isProf };
+      return { parts, target: new THREE.Vector3(x, 0, z), speed: isProf ? 1 : 1.2 + Math.random() * 1.4, idle: Math.random() * 3, home: new THREE.Vector3(x, 0, z), isProfessor: isProf, insideNPC: i >= NPC_SPOTS.length - 16 };
     });
     const professors = walkers.filter((w) => w.isProfessor);
     const students = walkers.filter((w) => !w.isProfessor);
 
     const keys = new Set<string>();
-    const state = { inCar: false, speed: 0, inside: false, sitting: false };
+    const state = { inCar: false, speed: 0, inside: false, sitting: false, floor: 0 };
     const DOOR_OUT = new THREE.Vector3(-40, 0, -45.5);
     const DOOR_IN = new THREE.Vector3(-40, 0, -47.5);
     const STAIR = { minX: -48, maxX: -32, minZ: -38.5, maxZ: -28.8, top: 2.5 };
@@ -158,6 +158,7 @@ export function Game() {
             interior.group.visible = false;
             player.position.copy(DOOR_OUT);
             player.position.y = STAIR.top;
+            state.floor = 0;
           }
         } else if (
           player.position.x > -54 && player.position.x < -26 &&
@@ -167,6 +168,7 @@ export function Game() {
           mansion.visible = false;
           interior.group.visible = true;
           player.position.set(-17, 0, -55);
+          state.floor = 0;
         }
       }
     };
@@ -279,12 +281,22 @@ export function Game() {
           player.position.x += move.x * 4 * dt;
           player.position.z += move.z * 4 * dt;
           player.rotation.y = Math.atan2(move.x, move.z);
-          player.position.x = Math.max(-84, Math.min(4, player.position.x));
+          player.position.x = Math.max(-84, Math.min(20, player.position.x));
           player.position.z = Math.max(-74, Math.min(-36, player.position.z));
           resolveCollision(player.position, 0.5, interior.intColliders);
           walkPhase += dt * 9;
         }
+        // interior staircase: local x -24..-18, z -6..6 -> world x -64..-58, z -61..-49
+        const onStairs = player.position.x > -64 && player.position.x < -58 && player.position.z > -61 && player.position.z < -49;
+        if (onStairs) {
+          player.position.y = Math.min(4.5, Math.max(0, ((player.position.z + 61) / 12) * 4.5));
+          state.floor = player.position.y >= 2.25 ? 4.5 : 0;
+        } else {
+          player.position.y = state.floor;
+        }
+        (interior.group.userData.upper as THREE.Group).visible = state.floor > 0;
         setNearExit(player.position.distanceTo(DOOR_IN) < 2.5);
+        setNearDoor(false);
         placeCamera(player.position, state.sitting ? 1.1 : 1.4, interior.intColliders);
         player.visible = cam.dist > 0.4;
         if (!state.sitting) {
@@ -330,6 +342,7 @@ export function Game() {
         const px = player.position.x;
         const pz = player.position.z;
         setNearDoor(px > -48 && px < -32 && pz > -38.5 && pz < -28.8);
+        setNearExit(false);
         if (px > -54 && px < -26 && pz > -47.6 && pz < -37.6) {
           player.position.y = STAIR.top; // on the entrance platform
         } else if (px > STAIR.minX && px < STAIR.maxX && pz > STAIR.minZ && pz < STAIR.maxZ) {
@@ -366,6 +379,28 @@ export function Game() {
 
       for (const w of walkers) {
         const g = w.parts.group;
+        if (w.insideNPC) {
+          g.visible = state.inside;
+          if (!state.inside) continue;
+          if (w.idle <= 0 && w.target.distanceTo(g.position) < 1.5) {
+            w.target.set(-40 + (Math.random() * 80 - 20), 0, -55 + (Math.random() * 30 - 10));
+            w.idle = 1 + Math.random() * 4;
+          }
+          if (w.idle > 0) { w.idle -= dt; continue; }
+          const dir = new THREE.Vector3().subVectors(w.target, g.position);
+          dir.y = 0;
+          dir.normalize();
+          g.position.addScaledVector(dir, w.speed * dt);
+          g.position.x = Math.max(-84, Math.min(20, g.position.x));
+          g.position.z = Math.max(-74, Math.min(-36, g.position.z));
+          resolveCollision(g.position, 0.5, interior.intColliders);
+          g.rotation.y = Math.atan2(dir.x, dir.z);
+          const ph = (t * 6 + g.position.x) % (Math.PI * 2);
+          const sw = Math.sin(ph) * 0.5;
+          w.parts.legL.rotation.x = sw;
+          w.parts.legR.rotation.x = -sw;
+          continue;
+        }
         if (w.idle > 0) {
           w.idle -= dt;
           w.parts.legL.rotation.x *= 0.8;

@@ -41,14 +41,14 @@ export function buildInterior(scene: THREE.Scene, origin: { x: number; z: number
     icol(cx, cz, w, d);
   };
   // room builder: 4 walls, 2m door gap on the given side
-  const room = (x0: number, z0: number, x1: number, z1: number, doorSide: "N" | "S" | "W" | "E", doorAt = 0.5) => {
+  const room = (x0: number, z0: number, x1: number, z1: number, doorSide: "N" | "S" | "W" | "E", doorAt = 0.5, skipSide?: "N" | "S" | "W" | "E") => {
     const gapC = doorSide === "N" || doorSide === "S" ? x0 + (x1 - x0) * doorAt : z0 + (z1 - z0) * doorAt;
     const mkH = (z: number, a: number, b: number) => { if (b - a > 0.1) wallSeg((a + b) / 2, z, b - a, 0.4); };
     const mkV = (x: number, a: number, b: number) => { if (b - a > 0.1) wallSeg(x, (a + b) / 2, 0.4, b - a); };
-    if (doorSide === "N") { mkH(z0, x0, gapC - 1); mkH(z0, gapC + 1, x1); } else mkH(z0, x0, x1);
-    if (doorSide === "S") { mkH(z1, x0, gapC - 1); mkH(z1, gapC + 1, x1); } else mkH(z1, x0, x1);
-    if (doorSide === "W") { mkV(x0, z0, gapC - 1); mkV(x0, gapC + 1, z1); } else mkV(x0, z0, z1);
-    if (doorSide === "E") { mkV(x1, z0, gapC - 1); mkV(x1, gapC + 1, z1); } else mkV(x1, z0, z1);
+    if (skipSide === "N") {} else if (doorSide === "N") { mkH(z0, x0, gapC - 1); mkH(z0, gapC + 1, x1); } else mkH(z0, x0, x1);
+    if (skipSide === "S") {} else if (doorSide === "S") { mkH(z1, x0, gapC - 1); mkH(z1, gapC + 1, x1); } else mkH(z1, x0, x1);
+    if (skipSide === "W") {} else if (doorSide === "W") { mkV(x0, z0, gapC - 1); mkV(x0, gapC + 1, z1); } else mkV(x0, z0, z1);
+    if (skipSide === "E") {} else if (doorSide === "E") { mkV(x1, z0, gapC - 1); mkV(x1, gapC + 1, z1); } else mkV(x1, z0, z1);
   };
 
   // layout
@@ -64,12 +64,12 @@ export function buildInterior(scene: THREE.Scene, origin: { x: number; z: number
   wallSeg(22.5, -2, 45);           // corridor north wall with room doors below
   wallSeg(22.5, 2, 45);            // corridor south wall
   // rooms
-  room(2, -18, 16, -2, "S", 0.4);
-  room(18, -18, 32, -2, "S", 0.5);
-  room(34, -18, 44, -2, "S", 0.5);
-  room(2, 2, 16, 18, "N", 0.4);
-  room(18, 2, 32, 18, "N", 0.5);
-  room(34, 2, 44, 18, "N", 0.5);
+  room(2, -18, 16, -2, "S", 0.4, "S");
+  room(18, -18, 32, -2, "S", 0.5, "S");
+  room(34, -18, 44, -2, "S", 0.5, "S");
+  room(2, 2, 16, 18, "N", 0.4, "N");
+  room(18, 2, 32, 18, "N", 0.5, "N");
+  room(34, 2, 44, 18, "N", 0.5, "N");
   // corridor outer ends
   wallSeg(45, 0, 0.4, 4);
   // hall east wall with gap to corridor
@@ -196,6 +196,102 @@ export function buildInterior(scene: THREE.Scene, origin: { x: number; z: number
     lamp.position.set(lx, H - 0.4, lz);
     g.add(lamp);
   }
+
+  // east wing: corridor to x=60, computer lab + study room
+  wallSeg(52.5, -2, 16); wallSeg(52.5, 2, 16);
+  room(46, -18, 60, -2, "S", 0.5, "S");
+  room(46, 2, 60, 18, "N", 0.5, "N");
+  wallSeg(60, 0, 0.4, 40);
+  wallSeg(52.5, -18, 16); wallSeg(52.5, 18, 16);
+  // computer lab: rows of PCs
+  const pcMat = new THREE.MeshStandardMaterial({ color: 0x222228, roughness: 0.5 });
+  for (let i = 0; i < 6; i++) {
+    const pc = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.8, 0.7), pcMat);
+    pc.position.set(49 + (i % 3) * 3.5, 0.4, -14 + Math.floor(i / 3) * 4);
+    g.add(pc);
+    icol(49 + (i % 3) * 3.5, -14 + Math.floor(i / 3) * 4, 1.4, 0.9);
+  }
+  screen(53, -17.8);
+  // study room: round table + chairs
+  const table = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.08, 16), woodMat);
+  table.position.set(53, 0.75, 10);
+  g.add(table);
+  icol(53, 10, 2.4, 2.4);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2;
+    chairMesh(53 + Math.cos(a) * 2.2, 10 + Math.sin(a) * 2.2, a + Math.PI / 2);
+  }
+  // classroom number signs + lockers
+  const signTex = (txt: string, bg: string) => {
+    const c = document.createElement("canvas");
+    c.width = 256; c.height = 128;
+    const ctx = c.getContext("2d")!;
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, 256, 128);
+    ctx.fillStyle = "#fff"; ctx.font = "bold 56px Georgia"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(txt, 128, 66);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  const roomSign = (txt: string, cx: number, cz: number, ry: number, bg: string) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.8), new THREE.MeshStandardMaterial({ map: signTex(txt, bg) }));
+    m.position.set(cx, 2.6, cz);
+    m.rotation.y = ry;
+    g.add(m);
+  };
+  roomSign("101", 9, -1.95, 0, "#1d4ed8");
+  roomSign("102", 25, -1.95, 0, "#1d4ed8");
+  roomSign("AULA 1", 39, -1.95, 0, "#7a1d1d");
+  roomSign("103", 9, 2.05, Math.PI, "#1d4ed8");
+  roomSign("AULA 2", 25, 2.05, Math.PI, "#7a1d1d");
+  roomSign("BIB", 39, 2.05, Math.PI, "#1d5a2a");
+  const lockerMat = new THREE.MeshStandardMaterial({ color: 0x3a6a9a, roughness: 0.6, metalness: 0.3 });
+  for (let i = 0; i < 6; i++) {
+    const lk = new THREE.Mesh(new THREE.BoxGeometry(0.7, 2, 0.5), lockerMat);
+    lk.position.set(4 + i * 0.8, 1, 1.75);
+    g.add(lk);
+    icol(4 + i * 0.8, 1.75, 0.8, 0.6);
+  }
+
+  // ===== UPPER FLOOR (y = 4.5) with staircase in the hall =====
+  const upper = new THREE.Group();
+  const ufloor = new THREE.Mesh(new THREE.PlaneGeometry(90, 40), floorMat);
+  ufloor.rotation.x = -Math.PI / 2;
+  ufloor.position.y = 0.04;
+  upper.add(ufloor);
+  const uceil = new THREE.Mesh(new THREE.PlaneGeometry(90, 40), new THREE.MeshStandardMaterial({ color: 0xf0ead8 }));
+  uceil.rotation.x = Math.PI / 2;
+  uceil.position.y = H;
+  upper.add(uceil);
+  const uwall = (cx: number, cz: number, w: number, d = 0.4) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, H, d), wallMat);
+    m.position.set(cx, H / 2, cz);
+    upper.add(m);
+  };
+  uwall(0, -20, 90); uwall(0, 20, 90); uwall(-45, 0, 0.4, 40); uwall(45, 0, 0.4, 40);
+  uwall(0, 0, 90, 0.4); // inner walkway wall (rooms north side only)
+  room(2, -18, 16, -4, "S", 0.5, "S");
+  room(18, -18, 32, -4, "S", 0.5, "S");
+  room(34, -18, 44, -4, "S", 0.5, "S");
+  for (const [lx, lz] of [[10, 8], [25, 8], [40, 8], [10, -8], [25, -8], [40, -8]] as const) {
+    const lamp = new THREE.PointLight(0xfff2dd, 20, 14);
+    lamp.position.set(lx, H - 0.4, lz);
+    upper.add(lamp);
+  }
+  upper.add(new THREE.HemisphereLight(0xffffff, 0x999988, 1.3));
+  roomSign("201", 9, -3.95, 0, "#1d4ed8");
+  roomSign("202", 25, -3.95, 0, "#1d4ed8");
+  roomSign("KANTOR", 39, -3.95, 0, "#7a1d1d");
+  // staircase in hall: local x -24..-18, z -6..6, ramp 0 -> 4.5
+  for (let st = 0; st < 9; st++) {
+    const step = new THREE.Mesh(new THREE.BoxGeometry(6, 0.5, 1.4), wallMat);
+    step.position.set(-21, (st + 1) * 0.25, -6 + (st + 0.5) * 1.33);
+    g.add(step);
+  }
+  upper.position.y = H;
+  upper.visible = false;
+  g.add(upper);
+  g.userData.upper = upper;
 
   g.position.set(origin.x, 0, origin.z);
   scene.add(g);
