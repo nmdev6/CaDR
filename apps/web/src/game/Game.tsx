@@ -366,6 +366,8 @@ export function Game() {
         playerParts.armL.rotation.x = -sw * 0.7;
         playerParts.armR.rotation.x = sw * 0.7;
         playerParts.head.rotation.y = Math.sin(t * 0.7) * 0.15;
+        const blink = (t % 3.7) < 0.12 ? 0.15 : 1;
+        for (const e of playerParts.eyes) e.scale.y = blink;
       }
 
       // lecture system: professor to front, students to chairs

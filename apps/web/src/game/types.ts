@@ -4,6 +4,10 @@ export interface CharacterConfig {
   shirt: string;
   car: string;
   height: number;
+  eyeColor: string;
+  hairStyle: number;
+  jacket: boolean;
+  backpack: boolean;
 }
 
 export const DEFAULT_CHARACTER: CharacterConfig = {

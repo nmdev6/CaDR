@@ -1,0 +1,1 @@
+import{A as e,n,t}from"./CreatePage-DWxhNn64.js";var r=e(),i=n();r.createRoot(document.getElementById(`root`)).render(i.jsx(t,{}));

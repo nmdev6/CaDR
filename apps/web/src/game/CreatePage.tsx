@@ -3,10 +3,14 @@ import * as THREE from "three";
 import { buildCar, buildHumanoid } from "@/game/actors";
 import { DEFAULT_CHARACTER, loadCharacter, saveCharacter, type CharacterConfig } from "@/game/types";
 
-const FIELDS: { key: keyof CharacterConfig; label: string; type: "color" | "range"; min?: number; max?: number; step?: number }[] = [
+const FIELDS: { key: keyof CharacterConfig; label: string; type: "color" | "range" | "select" | "check"; min?: number; max?: number; step?: number; options?: string[] }[] = [
   { key: "skin", label: "Huidskleur", type: "color" },
+  { key: "eyeColor", label: "Oogkleur", type: "color" },
   { key: "hair", label: "Haarkleur", type: "color" },
+  { key: "hairStyle", label: "Kapsel", type: "select", options: ["Kort", "Krullend", "Buzz", "Lang", "Ponytail/bol"] },
   { key: "shirt", label: "T-shirt", type: "color" },
+  { key: "jacket", label: "Jasje", type: "check" },
+  { key: "backpack", label: "Rugzak", type: "check" },
   { key: "car", label: "Autokleur", type: "color" },
   { key: "height", label: "Lengte", type: "range", min: 0.85, max: 1.2, step: 0.01 },
 ];
@@ -65,15 +69,31 @@ export function CreatePage() {
           {FIELDS.map((f) => (
             <label key={f.key} className="flex items-center gap-3 text-sm">
               <span className="w-24">{f.label}</span>
-              <input
-                type={f.type}
-                min={f.min}
-                max={f.max}
-                step={f.step}
-                value={cfg[f.key] as string | number}
-                onChange={(e) => set(f.key, f.type === "range" ? Number(e.target.value) : e.target.value)}
-                className="flex-1"
-              />
+              {f.type === "select" ? (
+                <select
+                  value={cfg[f.key] as number}
+                  onChange={(e) => set(f.key, Number(e.target.value))}
+                  className="flex-1 rounded border px-2 py-1"
+                >
+                  {f.options!.map((o, i) => <option key={o} value={i}>{o}</option>)}
+                </select>
+              ) : f.type === "check" ? (
+                <input
+                  type="checkbox"
+                  checked={cfg[f.key] as boolean}
+                  onChange={(e) => set(f.key, e.target.checked)}
+                />
+              ) : (
+                <input
+                  type={f.type}
+                  min={f.min}
+                  max={f.max}
+                  step={f.step}
+                  value={cfg[f.key] as string | number}
+                  onChange={(e) => set(f.key, f.type === "range" ? Number(e.target.value) : e.target.value)}
+                  className="flex-1"
+                />
+              )}
             </label>
           ))}
         </div>
