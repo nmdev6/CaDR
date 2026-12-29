@@ -326,7 +326,7 @@ export function Game() {
         }
         const px = player.position.x;
         const pz = player.position.z;
-        setNearDoor(px > -54 && px < -26 && pz > -48 && pz < -27);
+        setNearDoor(px > -48 && px < -32 && pz > -38.5 && pz < -28.8);
         if (px > -54 && px < -26 && pz > -47.6 && pz < -37.6) {
           player.position.y = STAIR.top; // on the entrance platform
         } else if (px > STAIR.minX && px < STAIR.maxX && pz > STAIR.minZ && pz < STAIR.maxZ) {
