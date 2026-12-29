@@ -300,7 +300,10 @@ export function Game() {
         setNearExit(player.position.distanceTo(DOOR_IN) < 2.5);
         setNearDoor(false);
         if (Math.abs(player.position.x + 40) < 3 && player.position.z > -45.8) exitBuilding();
+        const savedDist = cam.dist;
+        cam.dist = Math.min(cam.dist, 4.5);
         placeCamera(player.position, state.sitting ? 1.1 : 1.4, interior.intColliders);
+        cam.dist = savedDist;
         player.visible = cam.dist > 0.4;
         if (!state.sitting) {
           const sw = Math.sin(walkPhase) * 0.55;
