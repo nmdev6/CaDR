@@ -118,7 +118,14 @@ export function Game() {
       mansion.visible = false;
       exterior.visible = false;
       interior.group.visible = true;
-      player.position.set(-17, 0, -55);
+    };
+    const exitBuilding = () => {
+      state.inside = false;
+      state.floor = 0;
+      mansion.visible = true;
+      exterior.visible = true;
+      interior.group.visible = false;
+      player.position.y = STAIR.top;
     };
     const DOOR_OUT = new THREE.Vector3(-40, 0, -45.5);
     const DOOR_IN = new THREE.Vector3(-40, 0, -47.5);
@@ -148,11 +155,7 @@ export function Game() {
           player.visible = true;
           player.position.copy(car.position).add(new THREE.Vector3(2.5, 0, 0));
           player.rotation.y = car.rotation.y;
-        } else if (
-          !state.inside &&
-          player.position.x > -54 && player.position.x < -26 &&
-          player.position.z > -48 && player.position.z < -27
-        ) {
+        } else if (!state.inside && Math.abs(player.position.x + 40) < 4 && player.position.z > -48 && player.position.z < -43) {
           enterBuilding();
         } else if (player.position.distanceTo(car.position) < 4) {
           state.inCar = true;
@@ -167,15 +170,7 @@ export function Game() {
         } else if (player.position.distanceTo(jarne.group.position) < 3) {
           setDialogue("Welkom op de campus van Belrose! Pak de auto en rij een rondje — met E stap je in en uit. In het hoofdgebouw kun je met E naar binnen, en op een stoel zitten!");
         } else if (state.inside) {
-          if (player.position.distanceTo(DOOR_IN) < 2.5) {
-            state.inside = false;
-            mansion.visible = true;
-            exterior.visible = true;
-            interior.group.visible = false;
-            player.position.copy(DOOR_OUT);
-            player.position.y = STAIR.top;
-            state.floor = 0;
-          }
+          if (player.position.distanceTo(DOOR_IN) < 2.5) exitBuilding();
         }
       }
     };
@@ -304,6 +299,7 @@ export function Game() {
         (interior.group.userData.upper as THREE.Group).visible = state.floor > 0;
         setNearExit(player.position.distanceTo(DOOR_IN) < 2.5);
         setNearDoor(false);
+        if (Math.abs(player.position.x + 40) < 3 && player.position.z > -46.6) exitBuilding();
         placeCamera(player.position, state.sitting ? 1.1 : 1.4, interior.intColliders);
         player.visible = cam.dist > 0.4;
         if (!state.sitting) {
@@ -348,7 +344,7 @@ export function Game() {
         }
         const px = player.position.x;
         const pz = player.position.z;
-        setNearDoor(px > -48 && px < -32 && pz > -38.5 && pz < -28.8);
+        setNearDoor(Math.abs(px + 40) < 4 && pz > -48 && pz < -43);
         setNearExit(false);
         if (px > -54 && px < -26 && pz > -47.6 && pz < -37.6) {
           player.position.y = STAIR.top; // on the entrance platform
@@ -357,7 +353,7 @@ export function Game() {
         } else {
           player.position.y = 0;
         }
-        if (Math.abs(player.position.x + 40) < 3 && player.position.z < -44.2) enterBuilding();
+        if (Math.abs(player.position.x + 40) < 3 && player.position.z < -45.2) enterBuilding();
         placeCamera(player.position, 1.5, colliders);
         player.visible = cam.dist > 0.4;
         setInCar(false);
