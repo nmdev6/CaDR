@@ -59,7 +59,7 @@ export function buildHumanoid(cfg: CharacterConfig | NPCConfig): CharacterParts 
   const hairMat = new THREE.MeshStandardMaterial({ color: cfg.hair, roughness: 1 });
 
   // torso with shoulders
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.55 * h, 6, 12), jacket && !isPlayer ? jacketMat : shirtMat);
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.58 * h, 6, 12), jacket && !isPlayer ? jacketMat : shirtMat);
   torso.position.y = 1.02 * h;
   torso.castShadow = true;
   g.add(torso);
@@ -68,7 +68,7 @@ export function buildHumanoid(cfg: CharacterConfig | NPCConfig): CharacterParts 
     jk.position.y = 1.04 * h;
     g.add(jk);
   }
-  const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.34 * h, 12, 8), jacket && !isPlayer ? jacketMat : shirtMat);
+  const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.3 * h, 12, 8), jacket && !isPlayer ? jacketMat : shirtMat);
   shoulders.scale.set(1.25, 0.55, 0.8);
   shoulders.position.y = 1.32 * h;
   g.add(shoulders);
@@ -76,7 +76,7 @@ export function buildHumanoid(cfg: CharacterConfig | NPCConfig): CharacterParts 
   // head group
   const headG = new THREE.Group();
   headG.position.y = 1.62 * h;
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.23 * h, 20, 16), skin);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.205 * h, 20, 16), skin);
   skull.castShadow = true;
   headG.add(skull);
   const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.17 * h, 14, 10), skin);
@@ -147,14 +147,16 @@ export function buildHumanoid(cfg: CharacterConfig | NPCConfig): CharacterParts 
   g.add(headG);
 
   // limbs as groups (pivot at hip/shoulder) so walk animation works
+  const skirt = !isPlayer && Math.random() < 0.2;
+  const shorts = !isPlayer && !skirt && Math.random() < 0.2;
   const mkLeg = (side: number) => {
     const leg = new THREE.Group();
     leg.position.set(side * 0.14, 0.78 * h, 0);
-    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.3 * h, 4, 8), pantsMat);
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.3 * h, 4, 8), (shorts || skirt) ? skin : pantsMat);
     thigh.position.y = -0.18 * h;
     thigh.castShadow = true;
     leg.add(thigh);
-    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.3 * h, 4, 8), pantsMat);
+    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.3 * h, 4, 8), shorts ? skin : pantsMat);
     shin.position.y = -0.52 * h;
     leg.add(shin);
     const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.09, 0.32), new THREE.MeshStandardMaterial({ color: isPlayer ? 0x222228 : 0x3a3a42, roughness: 0.5 }));
@@ -185,6 +187,11 @@ export function buildHumanoid(cfg: CharacterConfig | NPCConfig): CharacterParts 
   const armL = mkArm(-1);
   const armR = mkArm(1);
 
+  if (skirt) {
+    const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.34, 0.35, 12, 1, true), pantsMat);
+    sk.position.y = 0.62 * h;
+    g.add(sk);
+  }
   // backpack
   if (backpack && !isPlayer) {
     const bp = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.55, 0.2), new THREE.MeshStandardMaterial({ color: 0x7a3a2a, roughness: 1 }));
