@@ -15,14 +15,21 @@ interface Walker {
   isProfessor?: boolean;
 }
 
-const NPC_SPOTS: [number, number][] = [
-  [-24, -16], [-20, -80], [30, -30], [10, 30], [-34, -20], [-40, -26],
-  [28, -40], [38, -36], [-50, 28], [38, 48], [20, -6], [-10, 20],
-  [50, 40], [-90, -60], [70, -10], [20, 70], [-30, 80], [60, 70],
-  [-70, 50], [0, -70], [10, -80], [-20, -90], [40, 10], [-50, 10],
-  [-60, 90], [80, 30], [90, -20], [-100, 10], [15, 90], [-45, 55],
-  [-100, 40], [45, -60], [-15, 60], [65, 55], [0, -95], [-60, -85],
-];
+const NPC_SPOTS: [number, number][] = (() => {
+  const spots: [number, number][] = [
+    [-24, -16], [-34, -20], [-40, -26], [30, -30], [10, 30], [28, -40], [38, -36], [-50, 28],
+    [38, 48], [20, -6], [-10, 20], [50, 40], [-90, -60], [70, -10], [20, 70], [-30, 80], [60, 70],
+  ];
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  while (spots.length < 60) {
+    const x = (rnd() - 0.5) * 1100;
+    const z = (rnd() - 0.5) * 1100;
+    if (Math.abs(x) < 110 && Math.abs(z) < 110) continue;
+    spots.push([Math.round(x), Math.round(z)]);
+  }
+  return spots;
+})();
 
 const LECTURES = [
   { start: 10 * 60, end: 11 * 60, name: "Programmeren" },
@@ -77,7 +84,7 @@ export function Game() {
 
     const scene = new THREE.Scene();
     const { mansion, interior, exterior } = buildWorld(scene);
-    const camera = new THREE.PerspectiveCamera(settingsRef.current.fov, mount.clientWidth / mount.clientHeight, 0.1, 600);
+    const camera = new THREE.PerspectiveCamera(settingsRef.current.fov, mount.clientWidth / mount.clientHeight, 0.1, 1500);
     const applyQuality = (q: Settings["quality"]) => {
       renderer.setPixelRatio(q === "low" ? 1 : q === "medium" ? 1.25 : Math.min(window.devicePixelRatio, 1.75));
       renderer.shadowMap.enabled = q !== "low";

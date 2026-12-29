@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { textures } from "./textures";
 import { buildInterior as buildInteriorRooms } from "./interior";
 
-export const WORLD_SIZE = 260;
+export const WORLD_SIZE = 1200;
 
 const MANSION = { x: -40, z: -55, w: 46, d: 18, h: 16 };
 
@@ -22,7 +22,7 @@ export function buildWorld(scene: THREE.Scene): { mansion: THREE.Group; interior
   const interior = buildInteriorRooms(scene, { x: MANSION.x, z: MANSION.z });
   interior.group.visible = false;
   scene.background = new THREE.Color(0x9ec8e8);
-  scene.fog = new THREE.Fog(0xaecbe0, 100, 300);
+  scene.fog = new THREE.Fog(0xaecbe0, 150, 700);
 
   scene.add(new THREE.HemisphereLight(0xfff8ec, 0x6a7a5a, 1.15));
   const sun = new THREE.DirectionalLight(0xffe8c4, 2.2);
@@ -129,6 +129,7 @@ export function buildWorld(scene: THREE.Scene): { mansion: THREE.Group; interior
 
   buildParkingCars(scene);
   buildExtraBuildings(scene, textures);
+  buildNeighborhood(scene);
 
   // fountain on the front lawn
   {
@@ -695,3 +696,112 @@ function buildExtraBuildings(scene: THREE.Scene, tex: typeof textures): void {
   simpleBuilding(scene, tex, 70, -35, 14, 7, 10, brick, "garage");
 }
 
+
+function buildNeighborhood(scene: THREE.Scene): void {
+  const roadMat = new THREE.MeshStandardMaterial({ map: textures.asphalt(), roughness: 0.9 });
+  const walkMat = new THREE.MeshStandardMaterial({ map: textures.sidewalk(), roughness: 1 });
+  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.8 });
+  const brickMat = new THREE.MeshStandardMaterial({ map: textures.brick(), roughness: 0.95 });
+  const concMat = new THREE.MeshStandardMaterial({ map: textures.concrete(), roughness: 1 });
+  const limeMat = new THREE.MeshStandardMaterial({ map: textures.limestone(), roughness: 0.9 });
+  const roofMat = new THREE.MeshStandardMaterial({ map: textures.roofTile(), roughness: 0.9 });
+  const glassMat = new THREE.MeshStandardMaterial({ map: textures.glass(), metalness: 0.5, roughness: 0.12 });
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2a, roughness: 1 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x2f7a2f, roughness: 1 });
+  const lampMat = new THREE.MeshStandardMaterial({ color: 0x22242a });
+  const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfff2b0, emissive: 0xffe9a0, emissiveIntensity: 0.9 });
+  const HALF = WORLD_SIZE / 2;
+
+  // grid roads every 100 units (skip the campus core near the mansion)
+  for (let gx = -HALF + 50; gx < HALF; gx += 100) {
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(10, WORLD_SIZE), roadMat);
+    road.rotation.x = -Math.PI / 2;
+    road.position.set(gx, 0.02, 0);
+    road.receiveShadow = true;
+    scene.add(road);
+  }
+  for (let gz = -HALF + 50; gz < HALF; gz += 100) {
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_SIZE, 10), roadMat);
+    road.rotation.x = -Math.PI / 2;
+    road.position.set(0, 0.02, gz);
+    road.receiveShadow = true;
+    scene.add(road);
+  }
+
+  // apartment blocks + houses on grid cells, keeping the campus core clear
+  let seed = 42;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let gx = -HALF + 55; gx < HALF - 40; gx += 100) {
+    for (let gz = -HALF + 55; gz < HALF - 40; gz += 100) {
+      if (gx > -120 && gx < 60 && gz > -120 && gz < 60) continue; // campus core
+      const cx = gx + 25 + rnd() * 30;
+      const cz = gz + 25 + rnd() * 30;
+      const isApt = rnd() < 0.6;
+      if (isApt) {
+        const w = 18 + rnd() * 10, hgt = 8 + Math.floor(rnd() * 4) * 3, d = 10 + rnd() * 4;
+        const wall = [whiteMat, limeMat, concMat][Math.floor(rnd() * 3)];
+        const body = new THREE.Mesh(new THREE.BoxGeometry(w, hgt, d), wall);
+        body.position.set(cx, hgt / 2, cz);
+        body.castShadow = true;
+        body.receiveShadow = true;
+        scene.add(body);
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, 0.4, d + 0.4), roofMat);
+        roof.position.set(cx, hgt + 0.2, cz);
+        scene.add(roof);
+        const floors = Math.floor(hgt / 3);
+        const colsN = Math.max(2, Math.floor(w / 4));
+        for (let f = 0; f < floors; f++) {
+          for (let c = 0; c < colsN; c++) {
+            const win = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.2), glassMat);
+            win.position.set(cx - w / 2 + 2 + c * ((w - 4) / (colsN - 1)), 2.5 + f * 3, cz + d / 2 + 0.05);
+            scene.add(win);
+            const bal = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.12, 0.7), new THREE.MeshStandardMaterial({ color: 0xd8d4c8 }));
+            bal.position.set(win.position.x, win.position.y - 1.3, cz + d / 2 + 0.4);
+            scene.add(bal);
+          }
+        }
+        col(cx, cz, w, d);
+      } else {
+        const w = 8 + rnd() * 3, hgt = 4 + rnd() * 2, d = 7 + rnd() * 3;
+        const body = new THREE.Mesh(new THREE.BoxGeometry(w, hgt, d), brickMat);
+        body.position.set(cx, hgt / 2, cz);
+        body.castShadow = true;
+        scene.add(body);
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.75, 2.5, 4), roofMat);
+        roof.position.set(cx, hgt + 1.25, cz);
+        roof.rotation.y = Math.PI / 4;
+        scene.add(roof);
+        col(cx, cz, w, d);
+      }
+    }
+  }
+
+  // trees scattered over the countryside
+  for (let i = 0; i < 160; i++) {
+    const x = (rnd() - 0.5) * (WORLD_SIZE - 60);
+    const z = (rnd() - 0.5) * (WORLD_SIZE - 60);
+    if (x > -120 && x < 60 && z > -120 && z < 60) continue;
+    if (Math.abs(x % 100) < 12 || Math.abs(z % 100) < 12) continue; // keep roads clear
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.45, 3), trunkMat);
+    trunk.position.set(x, 1.5, z);
+    trunk.castShadow = true;
+    scene.add(trunk);
+    const leaves = new THREE.Mesh(new THREE.IcosahedronGeometry(2.2, 1), leafMat);
+    leaves.position.set(x, 4.2, z);
+    leaves.castShadow = true;
+    scene.add(leaves);
+    col(x, z, 0.8, 0.8);
+  }
+
+  // street lamps along the grid
+  for (let gx = -HALF + 50; gx < HALF; gx += 200) {
+    for (let gz = -HALF + 50; gz < HALF; gz += 200) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 6), lampMat);
+      pole.position.set(gx + 6, 3, gz + 6);
+      scene.add(pole);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.3), bulbMat);
+      bulb.position.set(gx + 6, 6.2, gz + 6);
+      scene.add(bulb);
+    }
+  }
+}
