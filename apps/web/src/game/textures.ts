@@ -141,6 +141,27 @@ export const textures = {
     t.repeat.set(30, 30);
     return t;
   },
+  marble: () => {
+    const t = canvasTex(256, (ctx, s) => {
+      const n = 4;
+      for (let y = 0; y < n; y++) {
+        for (let x = 0; x < n; x++) {
+          ctx.fillStyle = (x + y) % 2 ? "#181820" : "#e8e6df";
+          ctx.fillRect((s / n) * x, (s / n) * y, s / n, s / n);
+          ctx.strokeStyle = "rgba(120,120,130,0.35)";
+          ctx.lineWidth = 1;
+          for (let i = 0; i < 4; i++) {
+            ctx.beginPath();
+            ctx.moveTo(Math.random() * s, Math.random() * s);
+            ctx.lineTo(Math.random() * s, Math.random() * s);
+            ctx.stroke();
+          }
+        }
+      }
+    });
+    t.repeat.set(8, 4);
+    return t;
+  },
   banner: () => {
     const t = canvasTex(128, (ctx, s) => {
       ctx.fillStyle = "#1d3f8f";

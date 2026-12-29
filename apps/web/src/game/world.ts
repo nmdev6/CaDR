@@ -130,6 +130,21 @@ export function buildWorld(scene: THREE.Scene): { mansion: THREE.Group; interior
   buildParkingCars(scene);
   buildExtraBuildings(scene, textures);
 
+  // fountain on the front lawn
+  {
+    const basin = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.6, 0.7, 20), new THREE.MeshStandardMaterial({ map: textures.limestone(), roughness: 0.8 }));
+    basin.position.set(MANSION.x, 0.35, MANSION.z + MANSION.d / 2 + 27);
+    basin.castShadow = true;
+    scene.add(basin);
+    const water = new THREE.Mesh(new THREE.CircleGeometry(2.9, 20), new THREE.MeshStandardMaterial({ color: 0x2a7ab8, roughness: 0.15, metalness: 0.3 }));
+    water.rotation.x = -Math.PI / 2;
+    water.position.set(MANSION.x, 0.72, MANSION.z + MANSION.d / 2 + 27);
+    scene.add(water);
+    const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.4, 1.6, 10), new THREE.MeshStandardMaterial({ map: textures.limestone() }));
+    spout.position.set(MANSION.x, 1.4, MANSION.z + MANSION.d / 2 + 27);
+    scene.add(spout);
+    col(MANSION.x, MANSION.z + MANSION.d / 2 + 27, 7, 7);
+  }
   const signTex = (() => {
     const c = document.createElement("canvas");
     c.width = 1024; c.height = 160;
