@@ -126,6 +126,7 @@ export function Game() {
         return;
       }
       if (gameStateRef.current !== "playing") return;
+      if (e.repeat) return;
       keys.add(e.code);
       if (e.code === "KeyT") setShowTable((v) => !v);
       if (e.code === "KeyE") {
