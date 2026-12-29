@@ -149,10 +149,10 @@ export function buildWorld(scene: THREE.Scene): { mansion: THREE.Group; interior
     new THREE.BoxGeometry(16, 2.5, 0.6),
     new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.8 }),
   );
-  sign.position.set(MANSION.x, 1.25, MANSION.z + MANSION.d / 2 + 19);
+  sign.position.set(MANSION.x - 22, 1.25, MANSION.z + MANSION.d / 2 + 12);
   sign.castShadow = true;
   scene.add(sign);
-  col(MANSION.x, MANSION.z + MANSION.d / 2 + 19, 16, 0.8);
+  col(MANSION.x - 22, MANSION.z + MANSION.d / 2 + 12, 16, 0.8);
 
   const topMat = new THREE.MeshStandardMaterial({ color: 0x2f7a35, roughness: 1 });
   for (const tx of [MANSION.x - 16, MANSION.x + 8]) {
