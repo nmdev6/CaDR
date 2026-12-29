@@ -76,7 +76,7 @@ export function Game() {
     const el = renderer.domElement;
 
     const scene = new THREE.Scene();
-    const { mansion, interior } = buildWorld(scene);
+    const { mansion, interior, exterior } = buildWorld(scene);
     const camera = new THREE.PerspectiveCamera(settingsRef.current.fov, mount.clientWidth / mount.clientHeight, 0.1, 600);
     const applyQuality = (q: Settings["quality"]) => {
       renderer.setPixelRatio(q === "low" ? 1 : q === "medium" ? 1.25 : Math.min(window.devicePixelRatio, 1.75));
@@ -155,6 +155,7 @@ export function Game() {
           if (player.position.distanceTo(DOOR_IN) < 2.5) {
             state.inside = false;
             mansion.visible = true;
+            exterior.visible = true;
             interior.group.visible = false;
             player.position.copy(DOOR_OUT);
             player.position.y = STAIR.top;
@@ -166,6 +167,7 @@ export function Game() {
         ) {
           state.inside = true;
           mansion.visible = false;
+          exterior.visible = false;
           interior.group.visible = true;
           player.position.set(-17, 0, -55);
           state.floor = 0;

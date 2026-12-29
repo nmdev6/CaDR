@@ -61,8 +61,16 @@ export function buildInterior(scene: THREE.Scene, origin: { x: number; z: number
   wallSeg(-12.5, 8, 26);           // hall south (door to outside handled by zone; keep solid, E teleports)
   wallSeg(-25, -8, 0.4, 0); void 0;
   // corridor walls
-  wallSeg(22.5, -2, 45);           // corridor north wall with room doors below
-  wallSeg(22.5, 2, 45);            // corridor south wall
+  const corridorWall = (z: number, x0: number, x1: number, doors: number[]) => {
+    let a = x0;
+    for (const d of [...doors].sort((p, q) => p - q)) {
+      if (d - 1 > a + 0.1) wallSeg((a + d - 1) / 2, z, d - 1 - a, 0.4);
+      a = d + 1;
+    }
+    if (x1 > a + 0.1) wallSeg((a + x1) / 2, z, x1 - a, 0.4);
+  };
+  corridorWall(-2, 0, 45, [9, 25, 39]);   // north rooms: 101, 102, AULA 1
+  corridorWall(2, 0, 45, [9, 25, 39]);     // south rooms: 103, AULA 2, BIB
   // rooms
   room(2, -18, 16, -2, "S", 0.4, "S");
   room(18, -18, 32, -2, "S", 0.5, "S");
@@ -198,11 +206,11 @@ export function buildInterior(scene: THREE.Scene, origin: { x: number; z: number
   }
 
   // east wing: corridor to x=60, computer lab + study room
-  wallSeg(52.5, -2, 16); wallSeg(52.5, 2, 16);
+  corridorWall(-2, 45, 60, [53]);
+  corridorWall(2, 45, 60, [53]);
   room(46, -18, 60, -2, "S", 0.5, "S");
   room(46, 2, 60, 18, "N", 0.5, "N");
   wallSeg(60, 0, 0.4, 40);
-  wallSeg(52.5, -18, 16); wallSeg(52.5, 18, 16);
   // computer lab: rows of PCs
   const pcMat = new THREE.MeshStandardMaterial({ color: 0x222228, roughness: 0.5 });
   for (let i = 0; i < 6; i++) {
