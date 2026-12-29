@@ -155,7 +155,7 @@ export function Game() {
           player.visible = true;
           player.position.copy(car.position).add(new THREE.Vector3(2.5, 0, 0));
           player.rotation.y = car.rotation.y;
-        } else if (!state.inside && Math.abs(player.position.x + 40) < 4 && player.position.z > -48 && player.position.z < -43) {
+        } else if (!state.inside && Math.abs(player.position.x + 40) < 4 && player.position.z > -48 && player.position.z < -44) {
           enterBuilding();
         } else if (player.position.distanceTo(car.position) < 4) {
           state.inCar = true;
@@ -299,7 +299,7 @@ export function Game() {
         (interior.group.userData.upper as THREE.Group).visible = state.floor > 0;
         setNearExit(player.position.distanceTo(DOOR_IN) < 2.5);
         setNearDoor(false);
-        if (Math.abs(player.position.x + 40) < 3 && player.position.z > -46.6) exitBuilding();
+        if (Math.abs(player.position.x + 40) < 3 && player.position.z > -45.8) exitBuilding();
         placeCamera(player.position, state.sitting ? 1.1 : 1.4, interior.intColliders);
         player.visible = cam.dist > 0.4;
         if (!state.sitting) {
@@ -344,7 +344,7 @@ export function Game() {
         }
         const px = player.position.x;
         const pz = player.position.z;
-        setNearDoor(Math.abs(px + 40) < 4 && pz > -48 && pz < -43);
+        setNearDoor(Math.abs(px + 40) < 4 && pz > -48 && pz < -44);
         setNearExit(false);
         if (px > -54 && px < -26 && pz > -47.6 && pz < -37.6) {
           player.position.y = STAIR.top; // on the entrance platform
@@ -353,7 +353,7 @@ export function Game() {
         } else {
           player.position.y = 0;
         }
-        if (Math.abs(player.position.x + 40) < 3 && player.position.z < -45.2) enterBuilding();
+        if (Math.abs(player.position.x + 40) < 3 && player.position.z < -46.3) enterBuilding();
         placeCamera(player.position, 1.5, colliders);
         player.visible = cam.dist > 0.4;
         setInCar(false);
